@@ -1,8 +1,8 @@
-import { printValue, unknownHoleKind } from 'storybook/internal/docs-tools';
+import { printValue, unknownHoleKind } from 'storybook/internal/docs-tools/snippets';
 
 import { printAttribute, printAttributes, printChildren } from '../internal/codeExamples/snippet-values';
 
-import type { PrintHole } from 'storybook/internal/docs-tools';
+import type { PrintHole } from 'storybook/internal/docs-tools/snippets';
 import type { Args } from 'storybook/internal/types';
 import type { JsxValue, SolidHolePlace } from '../internal/codeExamples/snippet-values';
 
