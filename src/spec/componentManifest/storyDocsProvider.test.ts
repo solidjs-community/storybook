@@ -35,12 +35,36 @@ async function storyDocs(files: Record<string, string>) {
 
     writeSpecFiles(dir, { 'package.json': JSON.stringify({ name: 'my-app', private: true }), ...files });
 
-    const provider = await experimental_storyDocsProvider(async() => undefined, {} as Options);
+    const provider = await experimental_storyDocsProvider({ extract: async() => undefined }, {} as Options);
 
-    return provider({ entry: storyEntry(join(dir, 'Button.stories.tsx')) });
+    return provider.extract({ entry: storyEntry(join(dir, 'Button.stories.tsx')) });
 }
 
 describe('experimental_storyDocsProvider', () => {
+    it('delegates non-story entries and exposes its printer module', async() => {
+        const downstream = { id: 'other', name: 'Other', path: 'other', stories: {} };
+        const provider = await experimental_storyDocsProvider({ extract: async() => downstream }, {} as Options);
+        const entry = storyEntry('not-a-story.ts');
+
+        expect(await provider.extract({ entry })).toEqual(downstream);
+        expect(provider.printHole).toMatch(/register-print-hole\.(?:ts|js)$/);
+    });
+
+    it('merges extracted story docs with the downstream provider and falls back on a missing file', async() => {
+        const dir = createSpecTempDir(tempDirs);
+        writeSpecFiles(dir, {
+            'package.json': JSON.stringify({ name: 'my-app', private: true }),
+            'Button.stories.tsx': `export default { title: 'Example/Button' };\nexport const Primary = {};`,
+        });
+        const downstream = { id: 'downstream', name: 'Downstream', path: 'other', import: 'downstream import', stories: {} };
+        const provider = await experimental_storyDocsProvider({ extract: async() => downstream }, {} as Options);
+
+        const merged = await provider.extract({ entry: storyEntry(join(dir, 'Button.stories.tsx')) });
+        expect(merged).toMatchObject({ id: 'example-button', import: 'downstream import' });
+        expect(merged?.stories['example-button--primary']).toBeDefined();
+        expect(await provider.extract({ entry: storyEntry(join(dir, 'missing.stories.tsx')) })).toEqual(downstream);
+    });
+
     it('warns about arg values that read names the snippet does not hold', async() => {
         const payload = await storyDocs({
             'Button.stories.tsx': `
@@ -228,9 +252,9 @@ describe('experimental_storyDocsProvider', () => {
         });
 
         const options = { presets: { apply: async() => ({}) } } as unknown as Options;
-        const provider = await experimental_storyDocsProvider(async() => undefined, options);
+        const provider = await experimental_storyDocsProvider({ extract: async() => undefined }, options);
         const entry = { ...storyEntry(join(dir, 'Button.stories.tsx'), 'Example/Fancy Button'), id: '--primary' };
-        const payload = await provider({ entry });
+        const payload = await provider.extract({ entry });
 
         expect(payload).toMatchObject({ id: getComponentIdFromEntry(entry), name: 'FancyButton' });
     });

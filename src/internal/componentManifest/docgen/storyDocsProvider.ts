@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
     extractDeclaredSubcomponents,
     getComponentIdFromEntry,
@@ -20,7 +21,7 @@ import { getCodeSnippet } from '../../codeExamples/generateCodeSnippet';
 import { findMatchingComponent, getComponents, getFallbackImport, getImportablePackageName } from '../getComponents';
 
 import type { CsfFile, ImportRef } from 'storybook/internal/csf-tools';
-import type { StoryDoc, StoryDocsPayload, StoryDocsProviderInput, StoryDocsProviderPreset } from 'storybook/internal/types';
+import type { StoryDoc, StoryDocsPayload, StoryDocsProvider, StoryDocsProviderInput, StoryDocsProviderPreset } from 'storybook/internal/types';
 
 // One instance per process, so the module-resolution cache is shared; each build opens its own.
 const openStoryReferences = createStoryReferenceResolver();
@@ -103,11 +104,11 @@ async function buildStoryDocs(importPath: string, title: string, id: string): Pr
 }
 
 export const experimental_storyDocsProvider: StoryDocsProviderPreset = async(next) => {
-    return async(input) => {
+    const extract: StoryDocsProvider['extract'] = async(input) => {
         const { importPath, title, id } = readEntry(input.entry);
 
         if (!importPath || !STORY_FILE_TEST_REGEXP.test(importPath)) {
-            return next(input);
+            return next.extract(input);
         }
 
         let ours: StoryDocsPayload | undefined;
@@ -119,7 +120,7 @@ export const experimental_storyDocsProvider: StoryDocsProviderPreset = async(nex
             ours = undefined;
         }
 
-        const downstream = await next(input);
+        const downstream = await next.extract(input);
 
         if (!ours) {
             return downstream;
@@ -131,4 +132,5 @@ export const experimental_storyDocsProvider: StoryDocsProviderPreset = async(nex
 
         return { ...downstream, ...ours };
     };
+    return { ...next, extract, printHole: fileURLToPath(import.meta.resolve('storybook-solidjs-vite/renderer/register-print-hole')) };
 };

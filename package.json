@@ -84,6 +84,11 @@
             "code": "./src/renderer/docs.ts",
             "default": "./dist/renderer/docs.js"
         },
+        "./renderer/register-print-hole": {
+            "types": "./dist/renderer/register-print-hole.d.ts",
+            "code": "./src/renderer/register-print-hole.ts",
+            "default": "./dist/renderer/register-print-hole.js"
+        },
         "./internal/docgen-worker": {
             "types": "./dist/internal/docgen-worker.d.ts",
             "code": "./src/internal/componentManifest/docgen/docgen-worker.ts",
@@ -123,7 +128,7 @@
         "@solidjs/vite-plugin": "^3.0.0-0",
         "@solidjs/web": "^2.0.0-0",
         "solid-js": "^1.8.0-0 || ^2.0.0-0",
-        "storybook": "^11.0.0-beta.3 || ^11.0.0",
+        "storybook": "^11.0.0-rc.2 || ^11.0.0",
         "typescript": "*",
         "vite": "^6.3.0 || ^7.0.0 || ^8.0.0",
         "vite-plugin-solid": "^2.0.0-0 || ^3.0.0-0"
@@ -169,7 +174,7 @@
         "simple-git-hooks": "^2.13.1",
         "solid-js": "^2.0.0",
         "solid-js-legacy": "npm:solid-js@^1.9.15",
-        "storybook": "^11.0.0-beta.3",
+        "storybook": "11.0.0-rc.2",
         "ts-dedent": "^2.2.0",
         "tsdown": "^0.23.0",
         "type-fest": "^5.8.0",

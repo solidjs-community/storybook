@@ -12,6 +12,7 @@ export default defineConfig((options) => ({
         'renderer/solid2': 'src/renderer/solid2.ts',
         'renderer/preview-addon': 'src/renderer/preview-addon.ts',
         'renderer/docs': 'src/renderer/docs.ts',
+        'renderer/register-print-hole': 'src/renderer/register-print-hole.ts',
         'internal/docgen-worker': 'src/internal/componentManifest/docgen/docgen-worker.ts',
     },
     format: ['esm'],

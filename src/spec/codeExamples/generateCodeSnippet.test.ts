@@ -1,5 +1,5 @@
 import { loadCsf } from 'storybook/internal/csf-tools';
-import { fillTemplate, formatTemplate, printValue, stripHoles } from 'storybook/internal/docs-tools';
+import { argChanges, fillTemplate, formatTemplate, printValue, stripHoles } from 'storybook/internal/docs-tools/snippets';
 import { dedent } from 'ts-dedent';
 import { describe, expect, it } from 'vitest';
 
@@ -526,7 +526,7 @@ const snippetOf = (code: string, story = 'S') => getCodeSnippet(load(code), stor
 const templateOf = (code: string, story = 'S') => getCodeSnippet(load(code), story, 'Button').template;
 
 const fill = (code: string, initialArgs: Args, unmappedArgs: Args, story = 'S') => (
-    fillTemplate(templateOf(code, story), { initialArgs, unmappedArgs }, printHole)
+    fillTemplate(templateOf(code, story), argChanges({ initialArgs, unmappedArgs }), printHole)
 );
 
 describe('template', () => {
