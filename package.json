@@ -101,6 +101,7 @@
         "README.md",
         "dist/**/*",
         "src/**/*",
+        "!src/spec",
         "template/**/*"
     ],
     "scripts": {
@@ -118,6 +119,7 @@
         "storybook": "cd examples/lab && bun run storybook",
         "clean": "rm -rf dist && rm -rf node_modules",
         "lint": "eslint . --fix --max-warnings=9999 --quiet",
+        "lint:check": "eslint . --max-warnings=9999 --quiet",
         "changelog": "changeset",
         "version-packages": "changeset version",
         "version-packages:next": "changeset version --snapshot next",

@@ -9,7 +9,8 @@
         "test:watch": "vitest",
         "typecheck": "tsc --noEmit",
         "lint": "eslint . --config ../../eslint.config.mjs --fix --max-warnings=9999 --quiet",
-        "check-docgen": "bun scripts/check-docgen.ts"
+        "check-docgen": "bun scripts/check-docgen.ts",
+        "check-solid1-render": "bun scripts/check-solid1-render.ts"
     },
     "dependencies": {
         "@design-system/button": "file:./packages/design-system-button",
