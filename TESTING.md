@@ -16,7 +16,7 @@ For most projects, start with the **Vitest addon**. It turns your stories into b
 | [Playwright or Cypress](#playwright-or-cypress) | Drive a running Storybook with an existing browser test suite | Custom integration |
 | [Storyshots](#storyshots) | Maintain or migrate old snapshot tests | Deprecated; migrate away |
 
-The examples assume Storybook and the Solid Vite plugin are already configured. Use `@solidjs/vite-plugin` for Solid 2 or `vite-plugin-solid` for Solid 1. Manual Vitest config examples use Vitest 4.
+The examples assume Storybook and the Solid Vite plugin are already configured. Use `@solidjs/vite-plugin` for Solid 2 or `vite-plugin-solid` for Solid 1. Manual Vitest config examples use Vitest 5.
 
 ## Vitest addon (recommended)
 
