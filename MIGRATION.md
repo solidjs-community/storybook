@@ -99,7 +99,36 @@ To turn them off: `framework.options.docgen: false`. That also turns off **Show 
 
 `features.experimentalCodeExamples` no longer does anything, as in `@storybook/react`: the docgen server generates snippets for every story. Remove it from `.storybook/main.ts`. To turn snippets off, turn docgen off as above.
 
+`features.experimentalDocgenServer` is gone from the `StorybookConfig` type, so `defineMain` and `satisfies StorybookConfig` report an error if you still set it. Remove it from `.storybook/main.ts`: the preset turns on Storybook's `features.docgenServer` for you.
+
 `.test()` stories throw when `features.experimentalTestSyntax` is `false`, as in `@storybook/react`. The flag is on by default, so this only matters if you turned it off.
+
+### Renderer subpaths and ids
+
+The Solid 2 renderer is now the default. If you import a renderer entry or read a renderer id, rename it:
+
+| 10.x                                          | 11.x                                      |
+| --------------------------------------------- | ----------------------------------------- |
+| `storybook-solidjs-vite/renderer/solid-legacy` | `storybook-solidjs-vite/renderer/solid1` |
+| `storybook-solidjs-vite/renderer/solid-next`   | `storybook-solidjs-vite/renderer/solid2` |
+| renderer id `'solid'`                         | `'solid1'`                                |
+| renderer id `'solid-next'`                    | `'solid2'`                                |
+
+Storybook picks the renderer from the `solid-js` major your project installs, so Storybook configs and `@storybook/addon-vitest` need no change.
+
+### Solid 1 projects that run stories in plain Vitest
+
+Plain Vitest runs (portable stories, `composeStories`, CSF 4 `Story.Component`) outside the Storybook preset now load the Solid 2 renderer. On Solid 1 that fails with `The requested module 'solid-js' does not provide an export named 'createOwner'`. Alias the renderer in your Vitest config. See [Solid 1 in manual Vitest tests](./TESTING.md#solid-1-in-manual-vitest-tests):
+
+```ts
+resolve: {
+  alias: {
+    "storybook-solidjs-vite/renderer/preview-addon": "storybook-solidjs-vite/renderer/solid1",
+  },
+},
+```
+
+Solid 2 projects need nothing. Tests that run through `@storybook/addon-vitest` need nothing either.
 
 ### If you used `experimental-playwright`
 

@@ -35,6 +35,9 @@ export default antfu(
             'template/**',
             '**/storybook-static/**',
             '.pack/**',
+            // Written by the Briefback and skills tools, which keep their own formatting
+            '.briefback/config.json',
+            'skills-lock.json',
         ],
     },
     {
@@ -43,6 +46,8 @@ export default antfu(
             'n/prefer-global/process': 'off',
             // Auto-sort of package.json / tsconfig keys is churn without payoff
             'jsonc/sort-keys': 'off',
+            // npm applies a `!` entry in `files` to the entries before it, so it cannot be sorted first
+            'jsonc/sort-array-values': 'off',
             // False-positive on docgen prop names like `props['innerText']`
             'unicorn/prefer-dom-node-text-content': 'off',
             // strictest TS4111 needs bracket access; dot-notation autofix breaks typecheck

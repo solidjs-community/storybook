@@ -10,6 +10,10 @@ on:
 permissions:
     contents: read
 
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
 jobs:
     test:
         runs-on: ubuntu-latest
@@ -23,6 +27,12 @@ jobs:
               env:
                   SKIP_INSTALL_SIMPLE_GIT_HOOKS: 'true'
               run: bun install --frozen-lockfile
+
+            - name: Typecheck
+              run: bun run typecheck
+
+            - name: Lint
+              run: bun run lint:check
 
             - name: Build package
               run: bun run build
@@ -63,3 +73,7 @@ jobs:
             - name: Build Solid 1 lab
               working-directory: examples/solid1
               run: bun run build-storybook
+
+            - name: Render the Solid 1 example
+              working-directory: examples/lab
+              run: bun run check-solid1-render
