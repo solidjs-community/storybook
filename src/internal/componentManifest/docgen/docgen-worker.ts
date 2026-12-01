@@ -1,7 +1,8 @@
 import ts from '@typescript/typescript6';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import {
+	componentPathFromStory,
 	createLazyDocgenMiddleware,
 	extractDeclaredSubcomponents,
 	getComponentIdFromEntry,
@@ -83,7 +84,7 @@ function docPayload(
 		...(description ? { description } : {}),
 		...(summary ? { summary } : {}),
 		...(argTypes ? { argTypes } : {}),
-		...(doc ? { reactComponentMeta: doc } : {}),
+		...(doc ? { reactComponentMeta: { ...doc, filePath: relative(process.cwd(), doc.filePath) } } : {}),
 	};
 }
 
@@ -209,7 +210,10 @@ export async function extractDocgen(
 				sourceImport: subcomponentImport(resolved, packageName),
 			});
 
-			return payload ? [[declared.name, payload]] : [];
+			return payload ? [[declared.name, {
+				...payload,
+				path: componentPathFromStory(importPath, storyPath, resolved.path),
+			}]] : [];
 		})
 	);
 

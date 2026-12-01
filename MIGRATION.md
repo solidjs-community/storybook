@@ -11,7 +11,7 @@ Upgrade paths for `storybook-solidjs-vite`:
 
 ## Version 10 → 11
 
-`storybook-solidjs-vite` **11.x** requires **Storybook 11**, `11.0.0-beta.0` or later (peer `^11.0.0-beta.0 || ^11.0.0`). Earlier 11 prereleases still ship `storybook/internal/babel`, and the preset fails to load on them. Stay on **10.x** until you upgrade Storybook.
+`storybook-solidjs-vite` **11.x** requires **Storybook 11.0.0 or later** (peer `^11.0.0`). Stay on **10.x** until you upgrade Storybook.
 
 1. Upgrade `storybook` and `storybook-solidjs-vite` together.
 2. Follow the [Storybook 11 migration guide](https://storybook.js.org/docs/releases/migration-guide) for core Storybook changes.

@@ -1,5 +1,3 @@
-import { extractComponentJsDocInfo } from 'storybook/internal/component-meta';
-
 import {
     collectComponentProperties,
     collectDiscriminatedUnionIfConditions,
@@ -153,7 +151,11 @@ export function serializeComponentDoc(
     const displayName = componentRef.member
         ? componentRef.componentName
         : (exportSymbol?.getName() ?? componentRef.componentName);
-    const { description, jsDocTags } = extractComponentJsDocInfo(typescript, checker, resolved);
+    const description = typescript.displayPartsToString(resolved.getDocumentationComment(checker));
+    const jsDocTags: Record<string, string[]> = {};
+    for (const tag of resolved.getJsDocTags(checker)) {
+        (jsDocTags[tag.name] ??= []).push(typescript.displayPartsToString(tag.text ?? []).trim());
+    }
     const hasJsDocTags = Object.keys(jsDocTags).length > 0;
 
     return {

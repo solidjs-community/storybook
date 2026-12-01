@@ -305,6 +305,24 @@ describe('default values', () => {
 });
 
 describe('component jsDocTags', () => {
+    it('preserves repeated component tags and their text', () => {
+        expectScenario('repeated component tags', {
+            files: {
+                'Button.tsx': `
+                    interface ButtonProps { label: string; }
+                    /**
+                     * @example Primary usage
+                     * @example With a label
+                     */
+                    export function Button(props: ButtonProps) { return null; }
+                `,
+            },
+            entryFile: 'Button.tsx',
+            exportName: 'Button',
+            jsDocTags: { example: ['Primary usage', 'With a label'] },
+        }, tempDirs);
+    });
+
     it('collects component-level JSDoc tags such as @import', () => {
         expectScenario('component @import', {
             files: {

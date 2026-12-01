@@ -219,12 +219,19 @@ describe('docgen worker payload', () => {
         });
 
         it('imports subcomponents by the package name, and leaves the component import to story docs', async() => {
-            const { payload } = await runDocgen(files({ name: '@acme/ui' }));
+            const { importPath, payload } = await runDocgen(files({ name: '@acme/ui' }));
 
             expect(payload).not.toHaveProperty('import');
             expect(payload?.subcomponents?.['Icon']).toMatchObject({
                 name: 'Icon',
                 import: `import { Icon } from '@acme/ui';`,
+                path: importPath.replaceAll('\\', '/').replace('Button.stories.tsx', 'Icon.tsx'),
+            });
+            expect(payload).toMatchObject({
+                reactComponentMeta: { filePath: importPath.replace('./', '').replace('Button.stories.tsx', 'Button.tsx') },
+                subcomponents: {
+                    Icon: { reactComponentMeta: { filePath: importPath.replace('./', '').replace('Button.stories.tsx', 'Icon.tsx') } },
+                },
             });
         });
 
