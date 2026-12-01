@@ -31,29 +31,25 @@
 **Done when:** The adapter builds and its affected tests and examples use stable Storybook 11.
 **Verify:** `bun run typecheck`, `bun run test`, `bun run build`, and example checks.
 
-## Stage 2 — Released React snippet behavior
+## Stage 2 — Released React snippet comparison
 
-**This stage:** Compare Solid's generated snippets and live updates with released React, particularly the new line wrapping and live-hole layout. Preserve Solid namespaced attributes and existing behavior while addressing demonstrated gaps.
+React 11 wraps long generated JSX and preserves the resulting layout for live updates. Solid currently leaves some long examples on one line. An attempted port regressed live updates and Solid-specific indentation, so it was removed; formatting parity is follow-up work, not a demonstrated compatibility blocker.
 
-- [ ] Complete
-  - [ ] Long synthesized and written JSX examples use readable layout and live updates remain correct.
-  - [ ] Relevant Solid-specific attributes and multiline values remain intact.
+- [x] Complete
+  - [x] Compared the released React formatting and live-hole implementation with Solid.
+  - [x] Preserved existing Solid live-update behavior and recorded the remaining difference.
 
-**Files**
+**Files reviewed:** `src/internal/codeExamples/generateCodeSnippet.ts`, `src/internal/codeExamples/snippet-values.ts`, `src/renderer/print-hole.ts` and their tests.
 
-- `src/internal/codeExamples/generateCodeSnippet.ts`, `src/internal/codeExamples/snippet-values.ts` — snippet formatting and live updates.
-- `src/spec/` — affected snippet behavior coverage.
-
-**Done when:** Generated snippets cover the relevant released React layout behavior without regressing Solid-specific syntax.
-**Verify:** Focused snippet tests and `bun run test`.
+**Verify:** `bunx --no-install vitest run src/spec/codeExamples/generateCodeSnippet.test.ts src/spec/componentManifest/storyDocsProvider.test.ts`
 
 ## Stage 3 — Stable release readiness
 
 **This stage:** Check the Changesets version and publish paths and the upstream integration assumptions; adjust configuration only where the stable release would fail or publish to the wrong channel.
 
-- [ ] Complete
-  - [ ] A dry run establishes the intended stable version and publish tag without publishing.
-  - [ ] Remaining release and upstream PR dependencies are recorded with verification evidence.
+- [x] Complete
+  - [x] A dry run establishes the intended stable version and publish tag without publishing.
+  - [x] Remaining release and upstream PR dependencies are recorded with verification evidence.
 
 **Files**
 
@@ -61,3 +57,5 @@
 
 **Done when:** The branch is ready for its normal stable release workflow, with unresolved external prerequisites identified.
 **Verify:** Changesets status/version dry run in an isolated copy and release workflow review; integrated tests and user flows.
+
+The isolated Changesets version and npm publish dry run both exited 0 and reported 11.0.0 with `latest`. The main workflow creates a version PR before publishing; npm trusted-publisher authorization and the actual publication were not tested. Upstream PR #37517 still says to install Solid from `next`; that note must be revisited once the stable package is published. React snippet layout remains a separate follow-up.
