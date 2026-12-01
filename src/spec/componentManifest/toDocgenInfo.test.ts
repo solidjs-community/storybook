@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { solidComponentDocToArgTypesData, solidComponentDocToDocgenInfo } from '../../internal/componentManifest/toDocgenInfo';
+import { solidComponentDocToArgTypesData } from '../../internal/componentManifest/toDocgenInfo';
 
 import type { SolidComponentDoc } from '../../internal/componentManifest/types';
 
@@ -12,9 +12,20 @@ function buttonDoc(props: SolidComponentDoc['props']): SolidComponentDoc {
     };
 }
 
-describe('solidComponentDocToDocgenInfo', () => {
-    it('preserves enum values, metadata, and conditional visibility', () => {
+describe('solidComponentDocToArgTypesData', () => {
+    it('emits StrictArgTypes so Controls can infer boolean / enum widgets', () => {
         const doc = buttonDoc({
+            label: {
+                name: 'label',
+                description: 'Button text',
+                required: true,
+                type: { name: 'string', raw: 'string' },
+            },
+            disabled: {
+                name: 'disabled',
+                required: false,
+                type: { name: 'boolean', raw: 'boolean' },
+            },
             size: {
                 name: 'size',
                 description: 'Visual size of the button.',
@@ -38,59 +49,36 @@ describe('solidComponentDocToDocgenInfo', () => {
             },
         });
 
-        expect(solidComponentDocToDocgenInfo(doc).props['size']).toMatchObject({
-            description: 'Visual size of the button.',
-            defaultValue: { value: 'medium' },
-            type: {
-                name: 'enum',
-                raw: '"small" | "medium" | "large"',
-                value: [
-                    { value: '"small"' },
-                    { value: '"medium"' },
-                    { value: '"large"' },
-                ],
-            },
-        });
-        expect(solidComponentDocToDocgenInfo(doc).props['padding']?.if).toEqual({ arg: 'variant', eq: 'solid' });
-    });
-});
+        const argTypes = solidComponentDocToArgTypesData(doc);
 
-describe('solidComponentDocToArgTypesData', () => {
-    it('maps prop names, types, required flags, and descriptions for manifests', () => {
-        const doc = buttonDoc({
+        expect(typeof argTypes['disabled']?.type).toBe('object');
+        expect(argTypes).toMatchObject({
             label: {
                 name: 'label',
                 description: 'Button text',
-                required: true,
-                type: { name: 'string', raw: 'string' },
+                type: { name: 'string', required: true },
+            },
+            disabled: {
+                name: 'disabled',
+                type: { name: 'boolean', required: false },
             },
             size: {
                 name: 'size',
-                required: false,
+                description: 'Visual size of the button.',
                 type: {
                     name: 'enum',
+                    required: false,
                     raw: '"small" | "medium" | "large"',
-                    value: [
-                        { value: '"small"' },
-                        { value: '"medium"' },
-                        { value: '"large"' },
-                    ],
+                    value: ['small', 'medium', 'large'],
+                },
+                table: {
+                    defaultValue: { summary: 'medium' },
                 },
             },
-        });
-
-        expect(solidComponentDocToArgTypesData(doc)).toEqual({
-            label: {
-                name: 'label',
-                type: 'string',
-                required: true,
-                description: 'Button text',
-            },
-            size: {
-                name: 'size',
-                type: 'enum',
-                required: false,
-                description: undefined,
+            padding: {
+                name: 'padding',
+                type: { name: 'number', required: false },
+                if: { arg: 'variant', eq: 'solid' },
             },
         });
     });

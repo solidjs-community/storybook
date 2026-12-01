@@ -34,6 +34,10 @@ export default antfu(
             // CLI scaffolds — validated in consumer projects after init
             'template/**',
             '**/storybook-static/**',
+            '.pack/**',
+            // Written by the Briefback and skills tools, which keep their own formatting
+            '.briefback/config.json',
+            'skills-lock.json',
         ],
     },
     {

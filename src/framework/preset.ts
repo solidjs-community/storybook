@@ -1,4 +1,3 @@
-import { hasVitePlugins } from '@storybook/builder-vite';
 /**
  * A preset is a configuration that enables developers to quickly set up and
  * customize their environment with a specific set of features, functionalities, or integrations.
@@ -9,16 +8,18 @@ import { hasVitePlugins } from '@storybook/builder-vite';
 import { fileURLToPath } from 'node:url';
 import { mergeConfig } from 'vite';
 
-import { solidComponentMetaPlugin } from '../internal/componentManifest/solidComponentMetaPlugin';
 import {
     resolveSolidRendererEntry,
     resolveSolidVersion,
+    SOLID_1_RENDERER_IMPORT,
+    SOLID_2_RENDERER_IMPORT,
+    SOLID_PREVIEW_ADDON_IMPORT,
 } from '../internal/solidVersion';
 
-import type { PresetProperty } from 'storybook/internal/types';
-import type { FrameworkOptions, StorybookConfig } from './public-api';
+import { isFrameworkDocgenEnabled } from './docgenOption';
 
-const SOLID_LEGACY_RENDERER_IMPORT = 'storybook-solidjs-vite/renderer/solid-legacy';
+import type { Options, PresetProperty } from 'storybook/internal/types';
+import type { StorybookConfig } from './public-api';
 
 /** Force a single copy of Solid packages (renderer + app + linked deps). */
 const SOLID_DEDUPE_PACKAGES = [
@@ -46,54 +47,63 @@ export const core: PresetProperty<'core', StorybookConfig> = {
 };
 
 /**
- * Enable the components manifest debugger by default.
- *
- * @see https://storybook.js.org/docs/api/main-config/main-config-features#componentsmanifest
+ * Core defaults `features.docgenServer` with `presets.apply('isDocgenProviderEnabled', false)`,
+ * which calls this with Storybook's options. Docgen is on unless `framework.options.docgen` is false.
  */
-export const features: PresetProperty<'features', StorybookConfig> = {
+export async function isDocgenProviderEnabled(_existing: unknown, { presets }: Options): Promise<boolean> {
+    return isFrameworkDocgenEnabled(await presets.apply('framework'));
+}
+
+/**
+ * Enable the components manifest, docgen server, and CSF 4 test syntax by default.
+ * `framework.options.docgen: false` turns off `docgenServer` so Controls /
+ * Docs / manifest stop using the Solid component-meta worker. It is set here too, after
+ * `existing`, so a preset that ran earlier cannot turn docgen back on; `features` in the user's
+ * main config still wins, as it applies after this preset.
+ *
+ * @see https://storybook.js.org/docs/api/main-config/main-config-features
+ */
+export const features: PresetProperty<'features', StorybookConfig> = async(
+    existing = {},
+    options: Options
+) => ({
     componentsManifest: true,
-    experimentalCodeExamples: true,
-};
+    experimentalTestSyntax: true,
+    ...existing,
+    docgenServer: await isDocgenProviderEnabled(existing, options),
+});
 
 /**
  * Customize Storybook's Vite setup when using the Vite builder.
  *
  * @see https://storybook.js.org/docs/api/main-config/main-config-vite-final
  */
-export const viteFinal: StorybookConfig['viteFinal'] = async(config, { presets, configDir }) => {
-    const existPlugins = [...(config?.plugins ?? [])];
-    const plugins = [];
-
-    const framework = await presets.apply('framework');
-    const frameworkOptions: FrameworkOptions = (typeof framework === 'string') ? {} : (framework.options ?? {});
+export const viteFinal: StorybookConfig['viteFinal'] = async(config, { configDir }) => {
     const solidVersion = await resolveSolidVersion(configDir);
-    const solidLegacyEntry = fileURLToPath(
-        import.meta.resolve(SOLID_LEGACY_RENDERER_IMPORT)
+    const solid1Entry = fileURLToPath(
+        import.meta.resolve(SOLID_1_RENDERER_IMPORT)
+    );
+    const solid2Entry = fileURLToPath(
+        import.meta.resolve(SOLID_2_RENDERER_IMPORT)
     );
     const solidRendererEntry = fileURLToPath(
         import.meta.resolve(resolveSolidRendererEntry(solidVersion))
     );
-    const aliasApplied = solidLegacyEntry !== solidRendererEntry;
-    const rendererAlias = aliasApplied
-        ? [
-            { find: SOLID_LEGACY_RENDERER_IMPORT, replacement: solidRendererEntry },
-            { find: solidLegacyEntry, replacement: solidRendererEntry },
-        ]
-        : [];
-
-    const features = await presets.apply('features') as { experimentalDocgenServer?: boolean } | undefined;
-
-    if (frameworkOptions.docgen !== false && !features?.experimentalDocgenServer) {
-        plugins.push(
-            solidComponentMetaPlugin({ enabled: true })
-        );
-    }
-
-    if (!(await hasVitePlugins(existPlugins, ['solid']))) {
-        plugins.push(
-            await import('vite-plugin-solid').then(module => module.default())
-        );
-    }
+    const previewAddonEntry = fileURLToPath(
+        import.meta.resolve(SOLID_PREVIEW_ADDON_IMPORT)
+    );
+    const inactiveRendererImport = solidVersion === 1
+        ? SOLID_2_RENDERER_IMPORT
+        : SOLID_1_RENDERER_IMPORT;
+    const inactiveRendererEntry = solidVersion === 1
+        ? solid2Entry
+        : solid1Entry;
+    const rendererAlias = [
+        { find: SOLID_PREVIEW_ADDON_IMPORT, replacement: solidRendererEntry },
+        { find: previewAddonEntry, replacement: solidRendererEntry },
+        { find: inactiveRendererImport, replacement: solidRendererEntry },
+        { find: inactiveRendererEntry, replacement: solidRendererEntry },
+    ];
 
     const optimizeDeps = {
         ...config.optimizeDeps,
@@ -104,7 +114,6 @@ export const viteFinal: StorybookConfig['viteFinal'] = async(config, { presets, 
     };
 
     return mergeConfig(config, {
-        plugins,
         optimizeDeps,
         resolve: {
             ...config.resolve,
@@ -112,12 +121,10 @@ export const viteFinal: StorybookConfig['viteFinal'] = async(config, { presets, 
                 ? [...config.resolve.alias, ...rendererAlias]
                 : {
                     ...config.resolve?.alias,
-                    ...(aliasApplied
-                        ? {
-                            [SOLID_LEGACY_RENDERER_IMPORT]: solidRendererEntry,
-                            [solidLegacyEntry]: solidRendererEntry,
-                        }
-                        : {}),
+                    [SOLID_PREVIEW_ADDON_IMPORT]: solidRendererEntry,
+                    [previewAddonEntry]: solidRendererEntry,
+                    [inactiveRendererImport]: solidRendererEntry,
+                    [inactiveRendererEntry]: solidRendererEntry,
                 },
             dedupe: mergeSolidDedupe(config.resolve?.dedupe),
         },

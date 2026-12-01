@@ -1,7 +1,6 @@
-import { convert, type DocgenInfo } from 'storybook/internal/docs-tools';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { solidComponentDocToDocgenInfo } from '../../../internal/componentManifest/toDocgenInfo';
+import { solidComponentDocToArgTypesData } from '../../../internal/componentManifest/toDocgenInfo';
 import {
     cleanupSpecTempDirs,
     createComponentProject,
@@ -28,23 +27,7 @@ function toStorybookSbType(source: string, propName: string, exportName = 'Examp
 
     project.dispose();
 
-    if (!doc) {
-        return undefined;
-    }
-
-    const docgenInfo = solidComponentDocToDocgenInfo(doc);
-    const prop = docgenInfo.props[propName];
-
-    if (!prop) {
-        return undefined;
-    }
-
-    return convert({
-        type: prop.type,
-        required: prop.required ?? false,
-        description: prop.description ?? '',
-        defaultValue: prop.defaultValue ?? { value: '' },
-    } satisfies DocgenInfo);
+    return doc && solidComponentDocToArgTypesData(doc)[propName]?.type;
 }
 
 describe('serializeType via SolidComponentMetaProject', () => {
@@ -69,6 +52,7 @@ describe('serializeType via SolidComponentMetaProject', () => {
             'size'
         )).toEqual({
             name: 'enum',
+            required: false,
             raw: '"small" | "medium" | "large"',
             value: ['small', 'medium', 'large'],
         });
@@ -123,6 +107,7 @@ describe('serializeType via SolidComponentMetaProject', () => {
             'align'
         )).toEqual({
             name: 'enum',
+            required: false,
             raw: '"left" | "center" | "right"',
             value: ['left', 'center', 'right'],
         });

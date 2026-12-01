@@ -16,9 +16,7 @@ export {
 export {
     isSolidComponentType,
     resolveFromComponentFile,
-    resolveFromMetaComponent,
     resolvePropsFromComponentType,
-    resolvePropsFromStoryFile,
 } from './resolvePaths';
 
 export { serializeComponentDoc } from './serializeComponentDoc';
