@@ -944,3 +944,123 @@ describe('template', () => {
         );
     });
 });
+
+describe('unreadable render', () => {
+    const unresolvedOf = (code: string, story = 'S') => getCodeSnippet(load(code), story, 'Button').unresolved;
+
+    it('names a story render imported from another file, which the component snippet does not run', () => {
+        const code = dedent`
+            import { Button } from '@design-system/button';
+            import { someImported } from './renders';
+
+            export default { component: Button };
+
+            export const S = { args: { label: 'Hi' }, render: someImported };
+        `;
+
+        expect(snippetOf(code)).toBe('const S = () => <Button label="Hi" />;');
+        expect(unresolvedOf(code)).toEqual(['render: someImported']);
+    });
+
+    it('names a meta render imported from another file for a story that sets none', () => {
+        const code = dedent`
+            import { Button } from '@design-system/button';
+            import { renderFn } from './renders';
+
+            export default { component: Button, render: renderFn };
+
+            export const S = {};
+        `;
+
+        expect(snippetOf(code)).toBe('const S = () => <Button />;');
+        expect(unresolvedOf(code)).toEqual(['render: renderFn']);
+    });
+
+    it('names a render a story reads from a spread that cannot be followed to a function', () => {
+        const code = dedent`
+            import { Button } from '@design-system/button';
+            import { renderFn } from './renders';
+
+            export default { component: Button };
+
+            const Base = { render: renderFn };
+
+            export const S = { ...Base, args: { label: 'Hi' } };
+        `;
+
+        expect(snippetOf(code)).toBe('const S = () => <Button label="Hi" />;');
+        expect(unresolvedOf(code)).toEqual(['render: renderFn']);
+    });
+
+    it('names the story render, not the meta one it overrides', () => {
+        const code = dedent`
+            import { Button } from '@design-system/button';
+            import { renderFn, otherFn } from './renders';
+
+            export default { component: Button, render: renderFn };
+
+            export const S = { render: otherFn };
+        `;
+
+        expect(unresolvedOf(code)).toEqual(['render: otherFn']);
+    });
+
+    it('does not name a meta render a story overrides with one it can read', () => {
+        const code = dedent`
+            import { Button } from '@design-system/button';
+            import { renderFn } from './renders';
+
+            export default { component: Button, render: renderFn };
+
+            export const S = { render: () => <Button label="Own" /> };
+        `;
+
+        expect(snippetOf(code)).toBe('const S = () => <Button label="Own" />;');
+        expect(unresolvedOf(code)).toEqual([]);
+    });
+
+    it('does not name a render it reads', () => {
+        const code = dedent`
+            import { Button } from '@design-system/button';
+
+            const render = (args) => <Button {...args} />;
+
+            export default { component: Button, render };
+
+            export const S = { args: { label: 'Hi' } };
+        `;
+
+        expect(snippetOf(code)).toBe('const S = () => <Button label="Hi" />;');
+        expect(unresolvedOf(code)).toEqual([]);
+    });
+});
+
+describe('CSF 4 function story', () => {
+    it('is read in full: no part of it is left unresolved', () => {
+        const code = withCSF4(dedent`
+            export const S = meta.story(() => <div>custom</div>);
+            export const T = meta.story(function() { return <div>custom</div>; });
+        `);
+        const csf = load(code);
+
+        expect(getCodeSnippet(csf, 'S', 'Button')).toMatchObject({
+            snippet: 'const S = () => <div>custom</div>;',
+            unresolved: [],
+        });
+        expect(getCodeSnippet(csf, 'T', 'Button').unresolved).toEqual([]);
+    });
+
+    it('still reports what the meta hides from it', () => {
+        const code = dedent`
+            import preview from './preview';
+            import { Button } from '@design-system/button';
+            import { shared } from './shared';
+
+            const meta = preview.meta({ component: Button, ...shared });
+
+            export const S = meta.story(() => <div>custom</div>);
+        `;
+
+        expect(getCodeSnippet(load(code), 'S', 'Button').unresolved).toEqual(['...shared']);
+    });
+});

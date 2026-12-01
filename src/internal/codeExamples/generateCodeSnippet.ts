@@ -7,6 +7,7 @@ import {
     lineIndent,
     metaObject,
     normalizeStoryDeclaration,
+    oneLineTextOf,
     reindent,
     resolveRenderFunction,
     SourceEditor,
@@ -26,6 +27,8 @@ import type {
     ImportRef,
     ESTreeNode as Node,
     RenderResolution,
+    ResolvedMembers,
+    ResolvedStoryArgs,
     StoryArgsResolver,
 } from 'storybook/internal/csf-tools';
 import type { SnippetTemplate } from 'storybook/internal/docs-tools';
@@ -68,14 +71,15 @@ export function getCodeSnippet(
     componentName?: string,
     resolver: StoryArgsResolver = createStoryArgsResolver(csf)
 ): CodeSnippet {
-    const { args, imports, unresolved } = resolver.resolve(storyName);
+    const resolved = resolver.resolve(storyName);
+    const { args, imports } = resolved;
     const importedBind = importedBoundStory(csf, storyName, args);
     // All code the snippet prints, so none of it is read as a mark.
     const sources = [csf.editor.code, ...Object.values(args).map(detachedTextOf)];
     const marks = createHoleMarks<SolidHolePlace>(sources, mark => `/*${ mark }*/`);
-    const marked = importedBind
-        ? importedBind.print(marks.mark)
-        : buildSnippet(csf, storyName, componentName, args, resolver, marks.mark);
+    const { code: marked, unresolved } = importedBind
+        ? { code: importedBind.print(marks.mark), unresolved: resolved.unresolved }
+        : buildSnippet(csf, storyName, componentName, resolved, resolver, marks.mark);
     const holes = marks.toTemplate(marked);
 
     invariant(holes, 'A place an arg prints was printed inside another.');
@@ -126,14 +130,21 @@ function importedBoundStory(csf: CsfFile, storyName: string, args: Args) {
     return { print: (mark: Mark) => `const ${ storyName } = () => ${ bound }(${ argsObject(mark) });`, importRef };
 }
 
+/** A snippet printed with its places marked, and what reading its story left unresolved. */
+interface BuiltSnippet {
+    code: string;
+    unresolved: string[];
+}
+
 function buildSnippet(
     csf: CsfFile,
     storyName: string,
     componentName: string | undefined,
-    args: Args,
+    resolved: ResolvedStoryArgs,
     resolver: StoryArgsResolver,
     mark: Mark
-): string {
+): BuiltSnippet {
+    const { args, metaMembers, storyMembers } = resolved;
     const editor = csf.editor;
     const declaration = csf._storyExports[storyName];
 
@@ -158,7 +169,11 @@ function buildSnippet(
         : renderFunctionOf(storyRender) ?? (storyRender.kind === 'missing' ? renderFunctionOf(metaRender) : undefined);
 
     if (storyFn) {
-        return functionSnippet(editor, storyName, storyFn, args, mark);
+        // Core lists `meta.story(fn)` as a call it cannot follow, but the snippet prints the function in full.
+        const factory = story.type === 'fn' ? csf._storyFactoryCalls[storyName] : undefined;
+        const unresolved = factory ? resolved.unresolved.filter(source => source !== oneLineTextOf(factory)) : resolved.unresolved;
+
+        return { code: functionSnippet(editor, storyName, storyFn, args, mark), unresolved };
     }
 
     invariant(componentName, 'Could not generate snippet without component name.');
@@ -171,7 +186,21 @@ function buildSnippet(
         ? `${ opening }>${ childrenHole(args['children'], print, mark) }</${ componentName }>`
         : `${ opening } />`;
 
-    return `const ${ storyName } = () => ${ element };`;
+    // The snippet shows the component, but the story renders whatever the `render` it could not read returns.
+    const unread = storyRender.kind === 'missing' ? unreadRender(metaRender, metaMembers) : unreadRender(storyRender, storyMembers);
+
+    return { code: `const ${ storyName } = () => ${ element };`, unresolved: [...resolved.unresolved, ...unread] };
+}
+
+/** The `render` of `members` as written, when it is a name or value a static pass cannot follow to a function. */
+function unreadRender(resolution: RenderResolution, members: ResolvedMembers): string[] {
+    const node = resolution.kind === 'unresolved' && !resolution.shadowedRender ? members.properties['render'] : undefined;
+
+    if (!node) {
+        return [];
+    }
+
+    return [node.type === 'Property' ? oneLineTextOf(node) : `render: ${ oneLineTextOf(node) }`];
 }
 
 // A `render` that a later spread may replace is still the best guess at what the story renders.
