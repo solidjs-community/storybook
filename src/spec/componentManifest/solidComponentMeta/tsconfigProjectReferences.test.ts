@@ -99,6 +99,42 @@ describe('findTsConfigForFile — tsconfig lookup', () => {
         });
     });
 
+    it('reads a referenced composite project from its sources when it has no build output', () => {
+        const dir = createSpecTempDir(tempDirs);
+        const compilerOptions = {
+            strict: true,
+            jsx: 'preserve',
+            skipLibCheck: true,
+            module: 'ESNext',
+            moduleResolution: 'bundler',
+            target: 'ES2020',
+            composite: true,
+            declaration: true,
+            outDir: 'dist',
+            rootDir: 'src',
+        };
+
+        writeSpecFiles(dir, {
+            'app/tsconfig.json': JSON.stringify({ compilerOptions, include: ['src'], references: [{ path: '../ui' }] }),
+            'ui/tsconfig.json': JSON.stringify({ compilerOptions, include: ['src'] }),
+            'ui/src/types.ts': 'export interface ButtonProps { label: string; size?: number }',
+            'app/src/Button.tsx': `
+                import type { ButtonProps } from '../../ui/src/types';
+
+                export function Button(props: ButtonProps) {
+                    return null;
+                }
+            `,
+        });
+
+        const manager = new SolidComponentMetaManager(ts);
+        const doc = manager.extractFromComponentFile(join(dir, 'app/src/Button.tsx'), 'Button');
+
+        manager.dispose();
+
+        expect(Object.keys(doc?.props ?? {})).toEqual(['label', 'size']);
+    });
+
     it('uses an ancestor tsconfig that includes the file when the closest one does not', () => {
         const dir = createSpecTempDir(tempDirs);
 

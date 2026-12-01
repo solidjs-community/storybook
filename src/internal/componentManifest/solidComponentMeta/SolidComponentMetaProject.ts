@@ -88,7 +88,13 @@ export class SolidComponentMetaProject extends ProgramBackedProject<ts.IScriptSn
             projectHost as never
         );
 
-        this.service = typescript.createLanguageService(languageServiceHost as never);
+        this.service = typescript.createLanguageService(
+            Object.assign(languageServiceHost, {
+                // Like tsserver and React's docgen, read a referenced project's sources instead of its
+                // build output, which a project that was never built does not have. Internal flag.
+                useSourceOfProjectReferenceRedirect: () => true,
+            }) as never
+        );
     }
 
     getCommandLine(): ts.ParsedCommandLine {
