@@ -20,7 +20,7 @@
 
 ### Storybook 11 peers
 
-- Peer `storybook` is `^11.0.0`. Vite peer is `^6.3 || ^7 || ^8`.
+- Peer `storybook` is `^11.0.0`, plus the 11.1 to 11.4 prereleases so `npm` accepts them. Vite peer is `^6.3 || ^7 || ^8`.
 - CLI template stories import `.storybook/preview` (CSF 4). Register `@storybook/addon-docs` via `definePreview` in that file.
 
 ### Breaking

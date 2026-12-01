@@ -6,7 +6,7 @@ See also: [modules index](./modules.md), [package surface](./package-surface.md)
 
 ## Storybook version
 
-Peer: `storybook: ^11.0.0-beta.3 || ^11.0.0`. `@storybook/builder-vite` is a dependency at `^11.0.0-beta.3`.
+Peer: `storybook: ^11.0.0 || ^11.1.0-0 || ^11.2.0-0 || ^11.3.0-0 || ^11.4.0-0`. A prerelease only satisfies a range that names its own `major.minor.patch`, so each upcoming minor needs its `-0` entry; extend the list when Storybook goes past 11.4. `@storybook/builder-vite` is a dependency at `^11.0.0-beta.3`.
 
 The floor comes from two upstream changes:
 
