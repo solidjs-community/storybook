@@ -1,1 +1,1 @@
-export { previewAddon } from './solid2';
+export { mergeArgs, previewAddon } from './solid2';
