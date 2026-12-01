@@ -130,6 +130,10 @@ resolve: {
 
 Solid 2 projects need nothing. Tests that run through `@storybook/addon-vitest` need nothing either.
 
+### Package contents
+
+The package no longer ships `src/`, and the `code` export condition, which pointed at it, is gone. Imports resolve to `dist/` as before. This only affects a tool that sets `code` as a resolve condition.
+
 ### If you used `experimental-playwright`
 
 That export is gone. Use [`@storybook/addon-vitest`](https://storybook.js.org/docs/writing-tests/integrations/vitest-addon), or [portable stories](./README.md#portable-stories) (`composeStories`) in plain Vitest.

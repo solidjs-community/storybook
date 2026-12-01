@@ -27,6 +27,7 @@
 
 - Stop auto-injecting the Solid Vite plugin. Add it in `vite.config.ts` yourself — Storybook 8+ already stopped doing this for other frameworks. Solid 2 uses `@solidjs/vite-plugin`; Solid 1 stays on `vite-plugin-solid@^2`.
 - Remove preview `__docgenInfo` injection and `experimental_enrichCsf`; Autodocs snippets and Controls come from the docgen server only.
+- Stop shipping `src/` and remove the `code` export condition, which pointed at it. Imports still resolve to `dist/`.
 - Remove the typed `features.experimentalDocgenServer` option. Turn docgen off with `framework.options.docgen: false`.
 - Rename the renderer subpaths `storybook-solidjs-vite/renderer/solid-legacy` and `solid-next` to `storybook-solidjs-vite/renderer/solid1` and `solid2`. The renderer ids `'solid'` and `'solid-next'` are now `'solid1'` and `'solid2'`.
 - Solid 1 projects that run stories in plain Vitest alias `storybook-solidjs-vite/renderer/preview-addon` to `storybook-solidjs-vite/renderer/solid1`, because the root entry now loads the Solid 2 renderer. See `MIGRATION.md`.

@@ -36,62 +36,50 @@
             "browser": "./dist/index.js",
             "node": "./dist/node.js",
             "import": "./dist/index.js",
-            "code": "./src/index.ts",
             "default": "./dist/index.js"
         },
         "./node": {
             "types": "./dist/node.d.ts",
-            "code": "./src/node.ts",
             "default": "./dist/node.js"
         },
         "./preset": {
             "types": "./dist/framework/preset.d.ts",
-            "code": "./src/framework/preset.ts",
             "default": "./dist/framework/preset.js"
         },
         "./next": {
             "types": "./dist/index.d.ts",
-            "code": "./src/index.ts",
             "default": "./dist/index.js"
         },
         "./next/preset": {
             "types": "./dist/framework/preset.d.ts",
-            "code": "./src/framework/preset.ts",
             "default": "./dist/framework/preset.js"
         },
         "./renderer": {
             "types": "./dist/renderer.d.ts",
-            "code": "./src/renderer/index.ts",
             "default": "./dist/renderer.js"
         },
         "./renderer/solid2": {
             "types": "./dist/renderer/solid2.d.ts",
-            "code": "./src/renderer/solid2.ts",
             "default": "./dist/renderer/solid2.js"
         },
         "./renderer/solid1": {
             "types": "./dist/renderer/solid1.d.ts",
-            "code": "./src/renderer/solid1.ts",
             "default": "./dist/renderer/solid1.js"
         },
         "./renderer/preview-addon": {
             "types": "./dist/renderer/preview-addon.d.ts",
-            "code": "./src/renderer/preview-addon.ts",
             "default": "./dist/renderer/preview-addon.js"
         },
         "./renderer/docs": {
             "types": "./dist/renderer/docs.d.ts",
-            "code": "./src/renderer/docs.ts",
             "default": "./dist/renderer/docs.js"
         },
         "./renderer/register-print-hole": {
             "types": "./dist/renderer/register-print-hole.d.ts",
-            "code": "./src/renderer/register-print-hole.ts",
             "default": "./dist/renderer/register-print-hole.js"
         },
         "./internal/docgen-worker": {
             "types": "./dist/internal/docgen-worker.d.ts",
-            "code": "./src/internal/componentManifest/docgen/docgen-worker.ts",
             "default": "./dist/internal/docgen-worker.js"
         }
     },
@@ -100,8 +88,6 @@
     "files": [
         "README.md",
         "dist/**/*",
-        "src/**/*",
-        "!src/spec",
         "template/**/*"
     ],
     "scripts": {
