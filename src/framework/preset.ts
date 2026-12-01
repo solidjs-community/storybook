@@ -47,37 +47,31 @@ export const core: PresetProperty<'core', StorybookConfig> = {
 };
 
 /**
- * Core defaults `features.docgenServer` from this export.
- * `framework.options.docgen: false` is applied in {@link features}, which runs after that default.
+ * Core defaults `features.docgenServer` with `presets.apply('isDocgenProviderEnabled', false)`,
+ * which calls this with Storybook's options. Docgen is on unless `framework.options.docgen` is false.
  */
-export function isDocgenProviderEnabled(
-    _existing: unknown,
-    options: { docgen?: false } = {}
-): boolean {
-    return options.docgen !== false;
+export async function isDocgenProviderEnabled(_existing: unknown, { presets }: Options): Promise<boolean> {
+    return isFrameworkDocgenEnabled(await presets.apply('framework'));
 }
 
 /**
  * Enable the components manifest, docgen server, and CSF 4 test syntax by default.
  * `framework.options.docgen: false` turns off `docgenServer` so Controls /
- * Docs / manifest stop using the Solid component-meta worker.
+ * Docs / manifest stop using the Solid component-meta worker. It is set here too, after
+ * `existing`, so a preset that ran earlier cannot turn docgen back on; `features` in the user's
+ * main config still wins, as it applies after this preset.
  *
  * @see https://storybook.js.org/docs/api/main-config/main-config-features
  */
 export const features: PresetProperty<'features', StorybookConfig> = async(
     existing = {},
-    { presets }: Options
-) => {
-    const framework = await presets.apply('framework');
-    const docgenEnabled = isFrameworkDocgenEnabled(framework);
-
-    return {
-        componentsManifest: true,
-        experimentalTestSyntax: true,
-        ...existing,
-        docgenServer: docgenEnabled,
-    };
-};
+    options: Options
+) => ({
+    componentsManifest: true,
+    experimentalTestSyntax: true,
+    ...existing,
+    docgenServer: await isDocgenProviderEnabled(existing, options),
+});
 
 /**
  * Customize Storybook's Vite setup when using the Vite builder.
