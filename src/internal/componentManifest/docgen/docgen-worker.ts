@@ -226,9 +226,23 @@ export async function extractDocgen(
 	};
 }
 
+/**
+ * The manager the worker keeps for its whole life. It watches the directories of the files its
+ * programs read, so an edit to a file the component only imports (a types file, a barrel between the
+ * story and the component) reaches the next request. The mtime check of the requested component
+ * file alone cannot see those. The watchers do not keep the process alive; `dispose()` closes them.
+ */
+export function createDocgenManager() {
+	const manager = new SolidComponentMetaManager(ts);
+
+	manager.startWatching();
+
+	return manager;
+}
+
 export function createDocgenProvider() {
 	return createLazyDocgenMiddleware({
-		createManager: async() => new SolidComponentMetaManager(ts),
+		createManager: async() => createDocgenManager(),
 		extract: async(manager, input) => {
 			try {
 				return await extractDocgen(manager, input);
