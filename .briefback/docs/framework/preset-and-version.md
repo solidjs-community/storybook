@@ -36,7 +36,7 @@ On by default:
 - `docgenServer`
 - `experimentalTestSyntax`
 
-`framework.options.docgen: false` forces `docgenServer` off from this preset (Storybook then skips the docgen worker and story docs). The same opt-out is `isDocgenProviderEnabled`, which core reads when it defaults the flag.
+`framework.options.docgen: false` forces `docgenServer` off from this preset (Storybook then skips the docgen worker and story docs). `isDocgenProviderEnabled`, which core asks when it defaults the flag, answers from the same option, and `features` applies it again after earlier presets.
 
 `experimentalTestSyntax` is on so `.test()` stories work. A user who sets it to `false` gets React's `test-fn` error from the renderer (see [canvas renderer](./canvas-renderer.md#interaction-tests-and-docs-defaults)). `experimentalCodeExamples` is not set or read: it is a React-only flag that `docgenServer` supersedes (Storybook's `main-config-features` docs). Snippets go away only with docgen.
 

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { loadCsf } from 'storybook/internal/csf-tools';
 import { expect } from 'vitest';
 
+import { collectCsfArgNames } from '../../internal/componentManifest/collectCsfArgNames';
 import { findMatchingComponent, getComponents } from '../../internal/componentManifest/getComponents';
 import { SolidComponentMetaProject } from '../../internal/componentManifest/solidComponentMeta/SolidComponentMetaProject';
 import { createSpecTempDir, defaultCompilerOptions, writeSpecFiles } from './tempProject';
@@ -84,7 +85,7 @@ export async function extractViaStoryPipeline(options: {
         title
     ) ?? allComponents.find(candidate => candidate.path === componentPath);
 
-    if (!componentRef?.path) {
+    if (!componentRef?.path || !componentRef.importName) {
         return {
             dir,
             storyPath,
@@ -111,9 +112,12 @@ export async function extractViaStoryPipeline(options: {
         new Map()
     );
 
-    project.extractPropsFromStories([{ storyPath, component: componentRef }]);
-
-    const doc = componentRef.reactComponentMeta;
+    // The docgen worker's call: the component file's export, with the arg names the stories write.
+    const doc = project.extractFromComponentFile(
+        componentRef.path,
+        componentRef.member ?? componentRef.importName,
+        collectCsfArgNames(csf)
+    );
 
     project.dispose();
 

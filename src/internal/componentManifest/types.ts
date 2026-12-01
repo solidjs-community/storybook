@@ -38,13 +38,6 @@ export interface ComponentRef {
     jsxDepth?: number;
     isPackage?: boolean;
     reactComponentMeta?: SolidComponentDoc;
-    componentJsDocTags?: Record<string, string[]>;
-    importOverride?: string;
-}
-
-export interface StoryExtractionEntry {
-    storyPath: string;
-    component: ComponentRef;
 }
 
 export interface ResolvedComponent {

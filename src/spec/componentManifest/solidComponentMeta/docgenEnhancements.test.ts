@@ -216,7 +216,7 @@ describe('discriminated union auto-if', () => {
 });
 
 describe('story pipeline integration', () => {
-    it('preserves destructuring defaults through extractPropsFromStories', async() => {
+    it('preserves destructuring defaults through the story pipeline', async() => {
         const { pipeline } = await expectStoryMatchesDirectExtract({
             label: 'story pipeline defaults',
             files: {

@@ -1,4 +1,4 @@
-import { loadCsf, staticKey, unwrapExpression } from 'storybook/internal/csf-tools';
+import { staticKey, unwrapExpression } from 'storybook/internal/csf-tools';
 
 import type { CsfFile, ESTreeNode } from 'storybook/internal/csf-tools';
 
@@ -32,15 +32,4 @@ export function collectCsfArgNames(csf: CsfFile): Set<string> {
     }
 
     return names;
-}
-
-export function collectCsfArgNamesFromSource(source: string): Set<string> {
-    try {
-        const csf = loadCsf(source, { makeTitle: () => 'Component' }).parse();
-
-        return collectCsfArgNames(csf);
-    }
-    catch {
-        return new Set();
-    }
 }
