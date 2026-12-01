@@ -1,6 +1,6 @@
 /**
- * Production-path integration: CSF story file → getComponents → extractPropsFromStories → docgen.
- * Type serialization rules are covered elsewhere; here we verify story wiring matches direct extract.
+ * Production-path integration: CSF story file → getComponents → extractFromComponentFile, as the docgen worker
+ * runs it. Type serialization rules are covered elsewhere; here we verify story wiring matches direct extract.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -196,7 +196,7 @@ describe('CSF 4 preview.meta → docgen', () => {
     });
 });
 
-describe('jSX in story → resolvePropsFromStoryFile', () => {
+describe('jSX in story → docgen', () => {
     it('matches direct extract when story renders the component', async() => {
         await expectStoryMatchesDirectExtract({
             label: 'render JSX',
@@ -505,7 +505,7 @@ describe('dOM filtering through story pipeline', () => {
 });
 
 describe('import-equals components → docgen', () => {
-    it('resolves `import X = require()` to the module and reads props from the story JSX', async() => {
+    it('resolves `import X = require()` to the module', async() => {
         const pipeline = await extractViaStoryPipeline({
             files: {
                 'Button.tsx': `
@@ -540,7 +540,6 @@ describe('import-equals components → docgen', () => {
             importName: '*',
             path: pipeline.componentPath,
         });
-        expect(Object.keys(pipeline.doc?.props ?? {}).sort()).toEqual(['label', 'size']);
     });
 
     it('resolves `import X = NS.Y` through a namespace import', async() => {

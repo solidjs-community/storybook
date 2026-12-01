@@ -5,12 +5,11 @@ import {
     type ComponentMetaProjectFactory,
     type FileSnapshotCache,
 } from 'storybook/internal/component-meta';
-import { logger } from 'storybook/internal/node-logger';
 
 import { findTsConfigForFile, parseTsConfig } from './findTsConfigForFile';
 import { SolidComponentMetaProject } from './SolidComponentMetaProject';
 
-import type { SolidComponentDoc, StoryExtractionEntry } from '../types';
+import type { SolidComponentDoc } from '../types';
 
 const DEFAULT_INFERRED_OPTIONS: ts.CompilerOptions = {
     strict: true,
@@ -93,33 +92,6 @@ export class SolidComponentMetaManager extends ComponentMetaManager<SolidCompone
         return project ?? super.getProjectForFile(fileName);
     }
 
-    batchExtract(entries: StoryExtractionEntry[]) {
-        const extractable = entries.filter(
-            entry => entry.component.path && entry.component.importName
-        );
-
-        const byProject = new Map<SolidComponentMetaProject, StoryExtractionEntry[]>();
-
-        for (const entry of extractable) {
-            const project = this.getProjectForFile(entry.storyPath);
-            const bucket = byProject.get(project) ?? [];
-
-            bucket.push(entry);
-            byProject.set(project, bucket);
-        }
-
-        for (const [project, projectEntries] of byProject) {
-            try {
-                project.extractPropsFromStories(projectEntries);
-            }
-            catch(error) {
-                logger.debug(`[solidComponentMeta] Batch extraction failed: ${ String(error) }`);
-            }
-        }
-
-        this.recycleProjectsIfHeapPressured();
-    }
-
     extractFromComponentFile(
         componentPath: string,
         exportName: string,
@@ -134,16 +106,6 @@ export class SolidComponentMetaManager extends ComponentMetaManager<SolidCompone
         this.recycleProjectsIfHeapPressured();
 
         return doc;
-    }
-
-    extractAllExportsFromFile(componentPath: string): SolidComponentDoc[] {
-        const docs = this.getProjectForFile(componentPath).extractAllExportsFromFile(
-            path.resolve(componentPath)
-        );
-
-        this.recycleProjectsIfHeapPressured();
-
-        return docs;
     }
 }
 

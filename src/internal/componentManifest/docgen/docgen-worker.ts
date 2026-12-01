@@ -72,7 +72,7 @@ function docPayload(
 	const { description, summary, jsDocTags } = extractComponentDescription(
 		metaJsDoc,
 		doc?.description,
-		component?.componentJsDocTags ?? doc?.jsDocTags
+		doc?.jsDocTags
 	);
 
 	return {

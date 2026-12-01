@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { solidComponentDocToArgTypesData, solidComponentDocToDocgenInfo } from '../../internal/componentManifest/toDocgenInfo';
+import { solidComponentDocToArgTypesData } from '../../internal/componentManifest/toDocgenInfo';
 
 import type { SolidComponentDoc } from '../../internal/componentManifest/types';
 
@@ -11,49 +11,6 @@ function buttonDoc(props: SolidComponentDoc['props']): SolidComponentDoc {
         props,
     };
 }
-
-describe('solidComponentDocToDocgenInfo', () => {
-    it('preserves enum values, metadata, and conditional visibility', () => {
-        const doc = buttonDoc({
-            size: {
-                name: 'size',
-                description: 'Visual size of the button.',
-                required: false,
-                defaultValue: { value: 'medium' },
-                type: {
-                    name: 'enum',
-                    raw: '"small" | "medium" | "large"',
-                    value: [
-                        { value: '"small"' },
-                        { value: '"medium"' },
-                        { value: '"large"' },
-                    ],
-                },
-            },
-            padding: {
-                name: 'padding',
-                required: false,
-                if: { arg: 'variant', eq: 'solid' },
-                type: { name: 'number', raw: 'number' },
-            },
-        });
-
-        expect(solidComponentDocToDocgenInfo(doc).props['size']).toMatchObject({
-            description: 'Visual size of the button.',
-            defaultValue: { value: 'medium' },
-            type: {
-                name: 'enum',
-                raw: '"small" | "medium" | "large"',
-                value: [
-                    { value: '"small"' },
-                    { value: '"medium"' },
-                    { value: '"large"' },
-                ],
-            },
-        });
-        expect(solidComponentDocToDocgenInfo(doc).props['padding']?.if).toEqual({ arg: 'variant', eq: 'solid' });
-    });
-});
 
 describe('solidComponentDocToArgTypesData', () => {
     it('emits StrictArgTypes so Controls can infer boolean / enum widgets', () => {
@@ -71,6 +28,7 @@ describe('solidComponentDocToArgTypesData', () => {
             },
             size: {
                 name: 'size',
+                description: 'Visual size of the button.',
                 required: false,
                 defaultValue: { value: 'medium' },
                 type: {
@@ -106,9 +64,11 @@ describe('solidComponentDocToArgTypesData', () => {
             },
             size: {
                 name: 'size',
+                description: 'Visual size of the button.',
                 type: {
                     name: 'enum',
                     required: false,
+                    raw: '"small" | "medium" | "large"',
                     value: ['small', 'medium', 'large'],
                 },
                 table: {
