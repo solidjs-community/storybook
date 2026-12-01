@@ -1,7 +1,9 @@
-import { accessSync, existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { createDocsModuleResolver } from 'storybook/internal/common';
 import { buildImportStatements, collectImportBindings, walk } from 'storybook/internal/csf-tools';
 
+import type { ModuleResolver } from 'storybook/internal/common';
 import type { ComponentRef } from './types';
 import type { CsfFile, ESTree, ESTreeNode, ImportBinding } from 'storybook/internal/csf-tools';
 
@@ -9,59 +11,23 @@ function baseIdentifier(component: string) {
     return component.split('.')[0] ?? component;
 }
 
-const MODULE_EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js'] as const;
+/** A component is a JS or TS module; an asset such as `./icon.svg` resolves too, but is no component. */
+const COMPONENT_MODULE = /\.[cm]?[jt]sx?$/;
 
-function findExistingModulePath(candidates: string[]) {
-    for (const candidate of candidates) {
-        try {
-            accessSync(candidate);
+/**
+ * The file TypeScript documents an import from: the source, or the declaration file of a package.
+ * Directory indexes, `exports` maps, tsconfig `paths` and `.js` specifiers for `.ts` sources resolve
+ * as they do in Storybook's own docgen; `undefined` when the specifier does not resolve.
+ */
+function resolveComponentPath(resolver: ModuleResolver, storyFilePath: string, importId: string) {
+    try {
+        const resolved = resolver.resolveFileSync(storyFilePath, importId);
 
-            return candidate;
-        }
-        catch {
-            // try next extension
-        }
+        return COMPONENT_MODULE.test(resolved) ? resolved : undefined;
     }
-
-    return undefined;
-}
-
-function modulePathCandidates(basePath: string) {
-    return MODULE_EXTENSIONS.map(extension => `${ basePath }${ extension }`);
-}
-
-/** Resolve `./Button` style imports next to the story file. */
-export function resolveRelativeComponentPath(storyFilePath: string, importId: string) {
-    const resolved = resolve(
-        dirname(storyFilePath),
-        importId.replace(/\.tsx?$/, '')
-    );
-
-    return findExistingModulePath(modulePathCandidates(resolved));
-}
-
-/** Resolve `@design-system/button` style imports from the nearest node_modules. */
-export function resolvePackageComponentPath(storyFilePath: string, importId: string) {
-    let dir = dirname(resolve(storyFilePath));
-
-    while (true) {
-        const packageEntry = join(dir, 'node_modules', importId, 'index');
-        const found = findExistingModulePath(modulePathCandidates(packageEntry));
-
-        if (found) {
-            return found;
-        }
-
-        const parent = dirname(dir);
-
-        if (parent === dir) {
-            break;
-        }
-
-        dir = parent;
+    catch {
+        return undefined;
     }
-
-    return undefined;
 }
 
 function findPackageJson(fromDir: string) {
@@ -189,6 +155,8 @@ export async function getComponents({
     const componentSet = new Set<string>();
     const componentDepth = new Map<string, number>();
     const localToImport = collectImportBindings(csf.program);
+    // One per call: a resolver caches what it finds missing, and a story may add its component later.
+    const resolver = createDocsModuleResolver();
 
     addImportEqualsBindings(csf.program, localToImport);
     // Number of JSX elements enclosing each node, counting the node itself when it is one.
@@ -310,9 +278,7 @@ export async function getComponents({
 
             if (component.importId) {
                 const isPackage = !component.importId.startsWith('.');
-                const componentPath = isPackage
-                    ? resolvePackageComponentPath(storyFilePath, component.importId)
-                    : resolveRelativeComponentPath(storyFilePath, component.importId);
+                const componentPath = resolveComponentPath(resolver, storyFilePath, component.importId);
 
                 if (componentPath) {
                     return {

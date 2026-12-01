@@ -324,11 +324,18 @@ export function resolveFromComponentFile(
         ? checker.getExportsOfModule(moduleSymbol).find(e => e.getName() === 'default')
         : checker.getExportsOfModule(moduleSymbol).find(e => e.getName() === exportName);
 
-    if (!exportSymbol?.valueDeclaration) {
+    if (!exportSymbol) {
         return undefined;
     }
 
-    const componentType = checker.getTypeOfSymbolAtLocation(exportSymbol, exportSymbol.valueDeclaration);
+    // A barrel's `export { Button } from './Button'` is an alias: the component is declared where it points.
+    const symbol = resolveAliasedSymbol(typescript, checker, exportSymbol);
+
+    if (!symbol.valueDeclaration) {
+        return undefined;
+    }
+
+    const componentType = checker.getTypeOfSymbolAtLocation(symbol, symbol.valueDeclaration);
     const propsType = resolvePropsFromComponentType(typescript, checker, componentType);
 
     if (!propsType) {
@@ -338,7 +345,7 @@ export function resolveFromComponentFile(
     return {
         componentRef,
         propsType,
-        symbol: resolveAliasedSymbol(typescript, checker, exportSymbol),
+        symbol,
     };
 }
 

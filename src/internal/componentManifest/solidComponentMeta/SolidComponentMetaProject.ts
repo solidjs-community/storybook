@@ -18,7 +18,7 @@ import {
 } from './resolveProps';
 
 import type ts from '@typescript/typescript6';
-import type { ComponentRef, SolidComponentDoc, StoryExtractionEntry } from '../types';
+import type { SolidComponentDoc, StoryExtractionEntry } from '../types';
 
 /**
  * One TypeScript LanguageService per tsconfig, shaped like React's `ComponentMetaProject`. Core's
@@ -256,42 +256,50 @@ export class SolidComponentMetaProject extends ProgramBackedProject<ts.IScriptSn
         this.files.ensureFiles([componentPath]);
         this.files.ensureFresh([componentPath]);
 
-        const program = this.service.getProgram();
+        let found = this.resolveExport(componentPath, exportName);
+        const declarationFile = found?.resolved.symbol.valueDeclaration?.getSourceFile();
 
-        if (!program) {
+        // A barrel's re-export is declared in another file, which the program only re-reads once it is fresh.
+        if (declarationFile && declarationFile !== found?.sourceFile && this.files.ensureFresh([declarationFile.fileName])) {
+            found = this.resolveExport(componentPath, exportName);
+        }
+
+        if (!found) {
+            return undefined;
+        }
+
+        const { checker, resolved } = found;
+        const sourceFile = resolved.symbol.valueDeclaration?.getSourceFile() ?? found.sourceFile;
+        const resolvedComponent = sourceFile === found.sourceFile
+            ? resolved
+            : { ...resolved, componentRef: { ...resolved.componentRef, path: sourceFile.fileName } };
+
+        return serializeComponentDoc(this.typescript, checker, {
+            sourceFile,
+            resolvedComponent,
+            ...(referencedArgNames ? { referencedArgNames } : {}),
+        });
+    }
+
+    /** The component `exportName` of the file names, followed through the aliases a barrel writes. */
+    private resolveExport(componentPath: string, exportName: string) {
+        const program = this.service.getProgram();
+        const sourceFile = program?.getSourceFile(componentPath);
+
+        if (!program || !sourceFile) {
             return undefined;
         }
 
         const checker = program.getTypeChecker();
-        const sourceFile = program.getSourceFile(componentPath);
-
-        if (!sourceFile) {
-            return undefined;
-        }
-
-        const componentRef: ComponentRef = {
-            componentName: exportName,
-            importName: exportName,
-            path: componentPath,
-        };
-
         const resolved = resolveFromComponentFile(
             this.typescript,
             checker,
             sourceFile,
             exportName,
-            componentRef
+            { componentName: exportName, importName: exportName, path: componentPath }
         );
 
-        if (!resolved) {
-            return undefined;
-        }
-
-        return serializeComponentDoc(this.typescript, checker, {
-            sourceFile,
-            resolvedComponent: resolved,
-            ...(referencedArgNames ? { referencedArgNames } : {}),
-        });
+        return resolved && { checker, sourceFile, resolved };
     }
 
     extractAllExportsFromFile(componentPath: string): SolidComponentDoc[] {

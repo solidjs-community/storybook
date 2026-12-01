@@ -149,6 +149,16 @@ const scenarios: Scenario[] = [
         componentExportName: 'Button',
         expectedProps: ['label', 'size'],
     },
+    {
+        label: 'Chip (barrel and directory index)',
+        storyImportPath: 'src/scenarios/barrel-import/Chip.stories.ts',
+        storyId: 'docgen-barrel-import--default',
+        storyTitle: 'Docgen/Barrel import',
+        storyName: 'Default',
+        componentFilePath: 'src/scenarios/barrel-import/components/index.ts',
+        componentExportName: 'Chip',
+        expectedProps: ['label', 'tone'],
+    },
 ];
 
 function argTypeName(type: unknown): string | undefined {
