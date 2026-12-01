@@ -1,4 +1,4 @@
-import * as solid from 'solid-js';
+import { mergeArgs } from 'storybook-solidjs-vite/renderer/preview-addon';
 import { composeStory } from 'storybook/preview-api';
 
 import type { ProjectAnnotations } from 'storybook/internal/types';
@@ -24,10 +24,6 @@ interface ComposableStory {
 
 type MergeArgs = (base: object, props: object) => object;
 
-const mergeArgs: MergeArgs = 'mergeProps' in solid
-    ? solid.mergeProps as MergeArgs
-    :(solid as { merge: MergeArgs }).merge;
-
 function toArray(decorators: unknown): any[] {
     if (decorators == null) {
         return [];
@@ -45,7 +41,7 @@ export function createReactiveStoryComponent(story: ComposableStory) {
             decorators: [
                 (storyFn: (context: { args: object }) => unknown, context: { args?: object }) => {
                     if (liveProps) {
-                        context.args = mergeArgs(context.args ?? {}, liveProps);
+                        context.args = (mergeArgs as MergeArgs)(context.args ?? {}, liveProps);
                     }
 
                     return storyFn(context as { args: object });

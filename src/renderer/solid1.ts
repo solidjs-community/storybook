@@ -2,6 +2,7 @@ import { global } from '@storybook/global';
 import {
     createComponent,
     ErrorBoundary,
+    mergeProps,
     onCleanup,
     onMount,
 } from 'solid-js-legacy';
@@ -79,6 +80,8 @@ const renderToCanvas = createRenderToCanvas({
     },
 });
 
+const mergeArgs = mergeProps;
+
 const previewAddon = definePreviewAddon({
     applyDecorators,
     beforeAll,
@@ -93,6 +96,7 @@ export {
     applyDecorators,
     beforeAll,
     decorators,
+    mergeArgs,
     mount,
     parameters,
     previewAddon,

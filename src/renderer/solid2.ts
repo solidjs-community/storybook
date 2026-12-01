@@ -6,6 +6,7 @@ import {
     createStore,
     Errored,
     flush,
+    merge,
     onSettled,
 } from 'solid-js';
 import { definePreviewAddon } from 'storybook/internal/csf';
@@ -84,6 +85,9 @@ const renderToCanvas = createRenderToCanvas({
     },
 });
 
+// Solid 2 calls `mergeProps` `merge`.
+const mergeArgs = merge;
+
 const previewAddon = definePreviewAddon({
     applyDecorators,
     beforeAll,
@@ -98,6 +102,7 @@ export {
     applyDecorators,
     beforeAll,
     decorators,
+    mergeArgs,
     mount,
     parameters,
     previewAddon,
