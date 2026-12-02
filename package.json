@@ -102,6 +102,8 @@
         "test": "vitest run --passWithNoTests",
         "test:lab": "cd examples/lab && bun run test",
         "check-docgen": "cd examples/lab && bun run build-storybook && bun run check-docgen",
+        "check-ui": "cd examples/lab && bun run build-storybook && bun run check-ui",
+        "check-ui:solid1": "cd examples/solid1 && bun run build-storybook && cd ../lab && bun run check-ui:solid1",
         "storybook": "cd examples/lab && bun run storybook",
         "clean": "rm -rf dist && rm -rf node_modules",
         "lint": "eslint . --fix --max-warnings=9999 --quiet",

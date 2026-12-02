@@ -9,9 +9,10 @@ New scenarios: CSF 4 (`preview.meta()` + `meta.story()`). Sidebar is grouped by 
 - `bun run storybook` — port 6006
 - `bun run build-storybook` — static build + docgen snapshots
 - `bun run check-docgen` — headless docgen assertions (`build-storybook` first)
+- `bun run check-ui` — edits Controls and toggles toolbar tools in headless Chromium and checks the story follows (`build-storybook` first). `check-ui:solid1` does the same for `examples/solid1`
 - `bun run test` — Vitest browser tests
 
-From repo root: `bun run lab`, `bun run check-docgen`, `bun run test:lab`.
+From repo root: `bun run lab`, `bun run check-docgen`, `bun run check-ui`, `bun run test:lab`.
 
 ## What stays and why
 
@@ -28,6 +29,7 @@ Each folder is a different extraction/runtime path. If two folders would catch t
 | `src/scenarios/subcomponents`       | Docgen / Subcomponents       | `meta.subcomponents`                                                                                                                  |
 | `src/scenarios/inline-docs`         | Docs / Inline canvas         | Autodocs inline vs iframe                                                                                                             |
 | `src/scenarios/interactions`        | Tests / Play                 | CSF 3 `play()` (legacy format on purpose)                                                                                             |
+| `src/scenarios/controls`            | Tests / Controls             | A story without `play()`, for `check-ui`: Controls, toolbar tools and Reload against the real manager UI                              |
 | `src/scenarios/testing`             | Tests / Story.test           | CSF 4 `story.test()` + `fn()`                                                                                                      |
 
 Dropped: **Badge** (subset of All types) and **KitchenSink** (same matrix, worse name).
