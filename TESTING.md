@@ -189,7 +189,7 @@ test("renders the primary button", async () => {
 });
 ```
 
-These tests use the Button stories from the [README](./README.md#configuration). `run()` mounts the story and executes its loaders, story hooks, and `play` function. Import `expect` and `test` from Vitest in test files; use `storybook/test` in story interaction functions.
+These tests use the Button stories from the [README](./README.md#csf-4). `run()` mounts the story and executes its loaders, story hooks, and `play` function. Import `expect` and `test` from Vitest in test files; use `storybook/test` in story interaction functions.
 
 Run once with `npx vitest run`, or use `npx vitest` to watch for changes.
 
