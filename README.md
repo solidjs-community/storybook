@@ -22,7 +22,7 @@
 
 ## 📦 Compatibility
 
-Package majors follow Storybook: 11.x is for Storybook 11, 10.x for Storybook 10, 9.x for Storybook 9.
+Package majors follow Storybook: 11.x is for Storybook 11, 10.x for Storybook 10, 9.x for Storybook 9. See the [Migration Guide](./MIGRATION.md) for 9 → 10 and 10 → 11.
 
 ## 🚀 Getting Started
 
@@ -228,10 +228,6 @@ export default definePreview({
 ```
 
 With CSF 3, put the same `decorators` array in your exported preview object. See the [Storybook decorator docs](https://storybook.js.org/docs/writing-stories/decorators) for component-level and story-level decorators.
-
-## 🔄 Migration
-
-See the [Migration Guide](./MIGRATION.md) for 9 → 10 and 10 → 11.
 
 ## 🤝 Contributing
 
