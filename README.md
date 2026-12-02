@@ -1,26 +1,36 @@
 # Storybook for SolidJS
 
-[![Storybook](https://img.shields.io/badge/Storybook-FF4785?style=flat-square&logo=storybook&logoColor=white)](https://storybook.js.org)
-[![SolidJS](https://img.shields.io/badge/SolidJS-2C4F7C?style=flat-square&logo=solid&logoColor=white)](https://solidjs.com)
-[![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev)
-
 [![npm version](https://img.shields.io/npm/v/storybook-solidjs-vite?style=flat-square)](https://www.npmjs.com/package/storybook-solidjs-vite)
 [![npm downloads](https://img.shields.io/npm/dw/storybook-solidjs-vite?style=flat-square)](https://www.npmjs.com/package/storybook-solidjs-vite)
+[![CI](https://img.shields.io/github/actions/workflow/status/solidjs-community/storybook/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/solidjs-community/storybook/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](./LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](https://github.com/solidjs-community/storybook/pulls)
 
-[Storybook](https://storybook.js.org/) framework adapter for [SolidJS](https://solidjs.com/) on Vite.
+[Storybook](https://storybook.js.org/) framework adapter for [SolidJS](https://www.solidjs.com/) on Vite, with feature parity with Storybook for React. It supports Solid 1 and Solid 2.
+
+![Storybook for SolidJS with the Controls panel and the Docs page](./docs/screenshot.png)
 
 ## ✨ Features
 
-- 🤝 Feature parity with Storybook for React
-- 🔀 Solid 1 and Solid 2 support
-- 🏭 [Type-safe stories](#csf-4) with CSF 4 (`preview.meta()` / `meta.story()`); CSF 3 still works
-- 📚 [Agent-ready docgen](#docgen): props in Controls and Docs, the [components manifest](https://storybook.js.org/docs/ai/manifests) ([debugger](#components-manifest-debugger)) and [Storybook MCP](#mcp)
-- 🧾 [Code snippets](#code-snippets) generated from your stories
-- 🧪 [Integrated testing](./TESTING.md) with the Vitest addon, plus [portable stories](#portable-stories) for Vitest or Jest
-- ⚡ [Vite-powered builder](https://storybook.js.org/docs/builders/vite) and a [TypeScript-first setup](https://storybook.js.org/docs/configure/integration/typescript)
-- 🧩 [Storybook addon support](https://storybook.js.org/docs/addons)
+- 🤝 **React parity** — the same Storybook features you get with React
+- 🔀 **Solid 1 and Solid 2** — one adapter for both major versions
+- 🏭 **Type-safe stories** — [CSF 4](#csf-4) with `preview.meta()` and `meta.story()`; CSF 3 still works
+- 📚 **Docgen** — [props and descriptions](#docgen) in Controls and Docs, read from your TypeScript components
+- 🧾 **Code snippets** — [JSX examples](#code-snippets) generated from your stories
+- 🤖 **AI tools** — the [components manifest](#components-manifest) and [Storybook MCP](#mcp) for your agents
+- 🧪 **Testing** — [stories as tests](./TESTING.md) with the Vitest addon, or as portable stories in Vitest and Jest
+- ⚡ **Vite and addons** — the [Vite builder](https://storybook.js.org/docs/builders/vite) and the [Storybook addon ecosystem](https://storybook.js.org/docs/addons)
+
+## 📦 Compatibility
+
+| Tool | Supported versions |
+| --- | --- |
+| Storybook | 11.x: 11.0.0 or later, and the 11.1 to 11.4 prereleases |
+| Solid 2 | `solid-js@^2`, `@solidjs/web@^2` and `@solidjs/vite-plugin@^3` |
+| Solid 1 | `solid-js@^1.8` and `vite-plugin-solid@^2` |
+| Vite | 6.3, 7 and 8 |
+| Node.js | 22.12 or later |
+
+Package majors follow Storybook: 11.x is for Storybook 11, 10.x for Storybook 10. See the [Migration Guide](./MIGRATION.md) to upgrade.
 
 ## 🚀 Getting Started
 
@@ -33,11 +43,13 @@ npm run storybook
 
 Open the URL shown in the terminal.
 
-## ⚙️ Configuration
+`create-storybook` installs Storybook with this framework and adds example stories. You only need the Manual Configuration section below if you set Storybook up by hand or want to change the generated setup.
+
+## ⚙️ Manual Configuration
 
 Add the Solid plugin to your `vite.config.ts`: `@solidjs/vite-plugin` for Solid 2 or `vite-plugin-solid@^2` for Solid 1. Storybook uses your Vite config, so the plugin must be there.
 
-Choose CSF 4 (previously called CSF Next) or CSF 3 to configure Storybook and write your first story.
+Use CSF 4 (previously called CSF Next) to configure Storybook and write your first story. CSF 3 still works and is shown [below](#csf-3).
 
 ### CSF 4
 
@@ -79,6 +91,9 @@ export const Primary = meta.story({
 
 ### CSF 3
 
+<details>
+<summary>Show the CSF 3 setup</summary>
+
 ```ts
 // .storybook/main.ts
 import type { StorybookConfig } from "storybook-solidjs-vite";
@@ -107,9 +122,13 @@ export const Primary: Story = {
 };
 ```
 
+</details>
+
+## 📚 Docgen & Code Snippets
+
 ### Docgen
 
-Docgen fills in prop types and descriptions for **Controls**, **Docs**, and the **components manifest** from your TypeScript components. It's enabled by default. Check the output in the [manifest debugger](#components-manifest-debugger).
+Docgen fills in prop types and descriptions for **Controls**, **Docs**, and the **components manifest** from your TypeScript components. It's enabled by default. Check the output in the [manifest debugger](#components-manifest).
 
 To disable docgen and generated code snippets:
 
@@ -143,7 +162,7 @@ export default {
 } satisfies StorybookConfig;
 ```
 
-## 🤖 AI tools
+## 🤖 AI Tools
 
 ### MCP
 
@@ -153,13 +172,13 @@ Storybook MCP lets AI agents find components, read their props, and preview stor
 npx storybook add @storybook/addon-mcp
 ```
 
-Follow the [instructions on the Storybook website](https://storybook.js.org/docs/ai/mcp/overview) to configure your agent.
+Follow the [instructions on the Storybook website](https://storybook.js.org/docs/ai/reference/mcp-server) to configure your agent.
 
-### Components manifest debugger
+### Components Manifest
 
-[Component manifests](https://storybook.js.org/docs/ai/manifests) contain names, props, JSDoc, story IDs, and [generated snippets](#code-snippets). They're enabled by default (`features.componentsManifest`) and use [docgen](#docgen) for props.
+[Component manifests](https://storybook.js.org/docs/ai/reference/manifests) contain names, props, JSDoc, story IDs, and [generated snippets](#code-snippets). They're enabled by default (`features.componentsManifest`) and use [docgen](#docgen) for props.
 
-Browse them in a running Storybook or a static build:
+Browse them in a running Storybook or a static build with the manifest debugger:
 
 - **Debugger UI:** `http://localhost:6006/manifests/components.html` — inspect manifests, errors, and warnings
 - **Components JSON:** `http://localhost:6006/manifests/components.json`
@@ -167,13 +186,7 @@ Browse them in a running Storybook or a static build:
 
 ## 🧪 Testing
 
-For most projects, use the [Vitest addon](https://storybook.js.org/docs/writing-tests/integrations/vitest-addon) to run stories as browser tests. See the [testing guide](./TESTING.md) for setup, examples, and other ways to run tests.
-
-### Portable stories
-
-Reuse your stories as test cases in Vitest or Jest, with their args, decorators, and play functions.
-
-Portable stories are supported for tests you write yourself. See the [manual Vitest setup](./TESTING.md#portable-stories-in-vitest), including the extra configuration for Solid 1.
+Run your stories as browser tests with the [Vitest addon](https://storybook.js.org/docs/writing-tests/integrations/vitest-addon), or reuse them as portable stories in Vitest or Jest. See the [testing guide](./TESTING.md) for setup, examples, and other ways to run tests.
 
 ## 🎨 Decorators
 
@@ -232,11 +245,11 @@ See the [Migration Guide](./MIGRATION.md) for 9 → 10 and 10 → 11.
 
 Issues and pull requests are welcome. [Report a bug or suggest a change](https://github.com/solidjs-community/storybook/issues).
 
-For any agent-driven changes, follow [Briefback](https://briefback.dev).
+For any agent-driven changes, follow [Briefback](https://github.com/reforma-ai/briefback). Agents work on this repository in [Clowdy](https://github.com/reforma-ai/clowdy).
 
 ## 📖 License
 
-MIT
+[MIT](./LICENSE)
 
 ## 👤 Maintainer
 

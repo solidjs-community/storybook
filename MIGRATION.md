@@ -136,7 +136,7 @@ The package no longer ships `src/`, and the `code` export condition, which point
 
 ### If you used `experimental-playwright`
 
-That export is gone. Use [`@storybook/addon-vitest`](https://storybook.js.org/docs/writing-tests/integrations/vitest-addon), or [portable stories](./README.md#portable-stories) (`composeStories`) in plain Vitest.
+That export is gone. Use [`@storybook/addon-vitest`](https://storybook.js.org/docs/writing-tests/integrations/vitest-addon), or [portable stories](./TESTING.md#portable-stories-in-vitest) (`composeStories`) in plain Vitest.
 
 ---
 
