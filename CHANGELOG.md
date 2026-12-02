@@ -1,5 +1,99 @@
 # storybook-solidjs-vite
 
+## 11.0.0
+
+### Major Changes
+
+- 9699e59: ### CSF 4 types on Storybook 11's meta-args model
+
+  `SolidPreview`, `SolidMeta` and `SolidStory` now build on core's `MetaInput`, `MetaTypes`, `StoryArgs`, `TypedMetaArgKeys` and `PreviewAddonEntry`, like `@storybook/react`.
+  - Meta args need no `as const`. `meta.input.args` is typed as the component declares those props.
+  - **Breaking:** every key in meta args must be an arg (a prop, a typed `render` arg, a decorator arg, or one declared with `preview.type<{ args }>()`).
+  - **Breaking:** args set to `fn()` in meta are typed as the component declares them. Use `mocked()` from `storybook/test` for the mock API.
+  - `meta.type<S>()` returns a `SolidMeta`, so its stories keep the `.story()` overloads and `story.Component`.
+  - **Breaking:** `definePreview()` requires `addons`. Pass `[]` if you have none. Addon preview namespaces are accepted.
+  - **Breaking:** the second type argument of `SolidMeta` is the union of arg names set in meta, not the meta input type.
+
+  See `MIGRATION.md` → "CSF 4 types".
+
+- 9699e59: ### Docgen server (Storybook 11)
+  - Add `experimental_docgenProvider` and `experimental_storyDocsProvider` so Controls, Docs, snippets, and the components manifest run on the Storybook server. The preset enables `features.docgenServer`.
+  - Resolve `meta.subcomponents` in the manifest.
+  - Find a story's component through directory indexes, barrel re-exports, tsconfig `paths` aliases and `.js` specifiers, and a package's declaration file, as Storybook's docgen does for React.
+  - Pick the tsconfig (including project `references`) whose `fileNames` contain the source file.
+  - Recycle the TypeScript LanguageService when heap pressure hits 70% of the V8 limit.
+
+  ### Testing
+  - The CLI scaffold (`template/cli`) uses CSF 4 with a `.test()` on every story, and the preset turns on `experimentalTestSyntax` by default. Run the tests with `@storybook/addon-vitest`.
+
+  ### Solid 2 default
+  - The default renderer is `solid2` (`preview-addon` → Solid 2 APIs). Solid 1 uses `solid1`; `STORYBOOK_ENV` and `parameters.renderer` are `'solid2'` and `'solid1'`.
+
+  ### Storybook 11 peers
+  - Peer `storybook` is `^11.0.0`, plus the 11.1 to 11.4 prereleases so `npm` accepts them. Vite peer is `^6.3 || ^7 || ^8`.
+  - CLI template stories import `.storybook/preview` (CSF 4). Register `@storybook/addon-docs` via `definePreview` in that file.
+
+  ### Breaking
+  - Stop auto-injecting the Solid Vite plugin. Add it in `vite.config.ts` yourself — Storybook 8+ already stopped doing this for other frameworks. Solid 2 uses `@solidjs/vite-plugin`; Solid 1 stays on `vite-plugin-solid@^2`.
+  - Remove preview `__docgenInfo` injection and `experimental_enrichCsf`; Autodocs snippets and Controls come from the docgen server only.
+  - Stop shipping `src/` and remove the `code` export condition, which pointed at it. Imports still resolve to `dist/`.
+  - Remove the typed `features.experimentalDocgenServer` option. Turn docgen off with `framework.options.docgen: false`.
+  - Rename the renderer subpaths `storybook-solidjs-vite/renderer/solid-legacy` and `solid-next` to `storybook-solidjs-vite/renderer/solid1` and `solid2`. The renderer ids `'solid'` and `'solid-next'` are now `'solid1'` and `'solid2'`.
+  - Solid 1 projects that run stories in plain Vitest alias `storybook-solidjs-vite/renderer/preview-addon` to `storybook-solidjs-vite/renderer/solid1`, because the root entry now loads the Solid 2 renderer. See `MIGRATION.md`.
+
+### Minor Changes
+
+- 9699e59: Bring the server docgen payload in line with `@storybook/react`:
+  - `description` now merges the meta docblock with the component's JSDoc (the meta wins, like React), and the payload carries `summary` from `@summary`. Subcomponents get `summary` too.
+  - A story file whose meta has no `component` returns an `error` named `No component found`. A component whose file cannot be read returns `No component import found`. Both include a code frame at the meta and the story source. A declared subcomponent with no import returns its own `No component import found` error. Before, these returned nothing.
+  - The component id comes from Storybook's `getComponentIdFromEntry`.
+  - The payload `path` is now the story file import path, as Storybook's `DocgenPayload` type defines it. Before, it was the component file path. Subcomponent `path` is still the component file.
+  - Fix `internal_getArgTypesData` for absolute component paths, which `@storybook/addon-vitest` passes. Component tests no longer get `null` argTypes. Relative paths now resolve against the Storybook project root instead of `process.cwd()`.
+  - The payload no longer carries `import` for the component itself; story docs serve the file's import block. A subcomponent's `import` uses the component's package name when that package is importable, like story docs.
+  - A story file whose meta has no `component` is matched to a component by its title, like React, instead of returning `No component found`. Story docs use the same match.
+  - Name a subcomponent payload by its declared key (`{ Header: Card.Header }` documents `Header`), as React does.
+
+- 9699e59: Story snippets can follow the controls. Each story's snippet now comes with a template, and the preview fills it with the current args, like `@storybook/react`. Turn it on with `features.experimentalLiveServerSnippets: true`. Solid's namespaced attributes, such as `use:tooltip={args.label}`, follow the controls too.
+- 9699e59: ### Portable stories and a `./node` entry
+  - `setProjectAnnotations`, `composeStory`, `composeStories` and `INTERNAL_DEFAULT_PROJECT_ANNOTATIONS` are exported from the package root, like `@storybook/react`. They use the Solid renderer annotations, so plain Vitest, Jest or Playwright CT can render Solid stories. `composeStories` also takes CSF 4 modules that have no `export default`. With `@storybook/addon-vitest` you do not need them. The root entry now has a `browser` condition ahead of `node`, so Vitest in a DOM environment loads the preview API instead of the Node entry. Solid 1 projects alias `storybook-solidjs-vite/renderer/preview-addon` to `storybook-solidjs-vite/renderer/solid1` in their Vitest config (see [TESTING.md](https://github.com/solidjs-community/storybook/blob/main/TESTING.md#solid-1-in-manual-vitest-tests)).
+  - New `storybook-solidjs-vite/node` subpath for `.storybook/main.ts` (`defineMain`, `StorybookConfig`). `storybook automigrate csf-factories` writes this import, which did not resolve before.
+
+- 9699e59: Story docs match `@storybook/react`'s payload:
+  - `import` lists the components and imported arg values the snippets use, so **Show code** prepends a working import block.
+  - A component in a publishable package is imported by its package name; app-private packages keep the story's import.
+  - Story JSDoc `@summary` is served as `summary`.
+  - Args read from other files, such as `...Base.args` of an imported story, resolve in snippets instead of being reported as unresolved.
+  - `features.experimentalCodeExamples` is no longer set by the preset or read by the framework, as in `@storybook/react`: the docgen server always generates snippets. Turn snippets off with `framework.options.docgen: false`.
+  - Without `meta.component`, the component is matched by the story title and the payload `name` is the last title segment, like React. The component id comes from Storybook's `getComponentIdFromEntry`.
+
+### Patch Changes
+
+- 9699e59: The docgen server's TypeScript program manager now builds on Storybook's `storybook/internal/component-meta`, like `@storybook/react`. Tsconfig lookup is unchanged. Two visible differences:
+  - The heap-pressure warning uses Storybook's wording and shows once per process.
+  - A file with no `tsconfig.json` or `jsconfig.json` above it now gets the intended default compiler options (`strict`, `allowJs`, `jsx: preserve`). Before, they were ignored.
+
+- 9699e59: Docgen fixes to match Storybook 11's other frameworks:
+  - The components manifest reports its engine as `solid-component-meta` instead of `react-component-meta`, and docgen payloads carry `renderer: 'solid'`.
+  - With `framework.options.docgen: false`, the manifest no longer reports a docgen engine.
+  - Ghost stories (addon-vitest) reuse one TypeScript program instead of building a new one for every component.
+
+- 9699e59: Honor `framework.options.docgen: false` by disabling the docgen server.
+- 9699e59: Build against the released Storybook 11 packages: `@storybook/builder-vite` is now `^11.0.0`.
+- 9699e59: Support Storybook 11's ESTree csf-tools. Storybook 11 removes `storybook/internal/babel`, so code snippets, the component manifest and docgen now read story files through `storybook/internal/csf-tools`. Snippets keep the story's code as written instead of reprinting it, and read args and `render` with the same story-shape helpers as Storybook's React renderer: through local constants, spreads, `Story.args` assignments and story aliases.
+- 9699e59: Fix several code snippet and component docs issues:
+  - A story whose args use a value built from other local names (for example `const label = prefix + '!'`) now gets a warning next to its snippet, saying which names could not be resolved. Before, the snippet looked complete but did not work when copied.
+  - A `render` function that reads parameters other than `args`, such as `(args, context) => …`, keeps those parameters in the snippet instead of leaving them undefined.
+  - Multi-line `children` added to a tag split over several lines are now indented to match the line they land on.
+  - Components imported with `import Button = require('./Button')`, or with `import Button = UI.Button` through a namespace import, now get their props in docs. A name that only points into a namespace declared in the story file is no longer listed as a component.
+  - Arg names written as computed keys (`['size']`, ``[`size`]``) or as numbers now count as story args when docs decide which props to show.
+
+- 9699e59: Match two small React behaviors:
+  - `.test()` stories (`test-fn` tag) now throw React's error when `features.experimentalTestSyntax` is `false`. The flag stays on by default.
+  - The `create-storybook` templates document every `Button` and `Header` prop: JSDoc `@param` types in JS and doc comments in TS. Server docgen now shows prop types and descriptions in JS projects. The JS `Page` template now imports `Header`.
+
+- 9699e59: Support the story docs and live snippet APIs in Storybook 11.
+- 9699e59: Support the released Storybook 11.0.0 packages, including component documentation extraction. The minimum supported Storybook version is now 11.0.0.
+
 ## 10.7.4
 
 ### Patch Changes
