@@ -8,6 +8,7 @@ import {
     flush,
     merge,
     onSettled,
+    untrack,
 } from 'solid-js';
 import { definePreviewAddon } from 'storybook/internal/csf';
 
@@ -33,8 +34,13 @@ const parameters = {
     renderer: SOLID_RENDERER_ID,
 };
 
-function trackStory(story: StoryThunk): SolidRenderer['storyResult'] {
-    return createMemo(story) as unknown as SolidRenderer['storyResult'];
+/**
+ * Runs the story once, untracked, as Solid runs a component body. Later args and globals reach
+ * the DOM through the stores. If a store write re-ran the story, Solid would dispose the effects
+ * bound to the DOM, and the story function would return `null` and empty the canvas.
+ */
+function runStory(story: StoryThunk): SolidRenderer['storyResult'] {
+    return createMemo(() => untrack(story)) as unknown as SolidRenderer['storyResult'];
 }
 
 const storyStore = createStoryState((initial: any) => {
@@ -59,7 +65,7 @@ const render = createDefaultRender(runtime.createComponent);
 const renderToCanvas = createRenderToCanvas({
     ...runtime,
     createStoryApp: ({ Story, showMain, showException, storyId }) => {
-        const renderStory = () => createComponent(() => trackStory(Story), {});
+        const renderStory = () => createComponent(() => runStory(Story), {});
 
         return (() => {
             onSettled(() => {

@@ -6,14 +6,14 @@ const fromRoot = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 // Node resolves `solid-js` and `@solidjs/web` to their server builds. The server
 // `solid-js` commits store writes immediately (the first-render args bug only
 // exists on the client runtime), and the server `render` throws. Only the Solid 2
-// renderer, its mount test, and the client `@solidjs/web` it imports need the
-// client runtime. Other specs write signals inside `createRoot`, which the client
+// renderer, its mount and render tests, and the client `@solidjs/web` it imports
+// need the client runtime. Other specs write signals inside `createRoot`, which the client
 // build rejects.
 const solidClient = {
     'solid-js': fromRoot('./node_modules/solid-js/dist/solid.js'),
     '@solidjs/web': fromRoot('./node_modules/@solidjs/web/dist/web.js'),
 };
-const solidClientImporters = /(?:^|\/)(?:solid2\.ts|solid2-mount\.test\.ts|@solidjs\/web\/dist\/web\.js)$/;
+const solidClientImporters = /(?:^|\/)(?:solid2\.ts|solid2-(?:mount|render)\.test\.ts|@solidjs\/web\/dist\/web\.js)$/;
 
 export default defineConfig({
     plugins: [
