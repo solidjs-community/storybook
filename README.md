@@ -41,7 +41,7 @@ Open the URL shown in the terminal.
 
 Add the Solid plugin to your `vite.config.ts`: `@solidjs/vite-plugin` for Solid 2 or `vite-plugin-solid@^2` for Solid 1. Storybook uses your Vite config, so the plugin must be there.
 
-Use CSF 4 (previously called CSF Next) to configure Storybook and write your first story. CSF 3 still works and is shown [below](#csf-3).
+Use CSF 4 to configure Storybook and write your first story. CSF 3 is [below](#csf-3).
 
 ### CSF 4
 
@@ -182,11 +182,11 @@ Run your stories as browser tests with the [Vitest addon](https://storybook.js.o
 
 ## 🎨 Decorators
 
-Decorators wrap stories with layout, providers, or other shared behavior. Save reusable decorators in `.storybook/decorators.tsx` and register them in your preview config.
+Save reusable decorators in `.storybook/decorators.tsx` and register them in your preview config.
 
 ### createJSXDecorator
 
-Use `createJSXDecorator` whenever a decorator returns JSX, including a layout wrapper. Storybook normally re-runs decorators on updates, which can create duplicate Solid DOM nodes. This helper keeps the wrapper mounted while `context.args` and `context.globals` remain reactive.
+Use `createJSXDecorator` whenever a decorator returns JSX. Storybook normally re-runs decorators on updates, which can create duplicate Solid DOM nodes. This helper keeps the wrapper mounted while `context.args` and `context.globals` remain reactive.
 
 ```tsx
 // .storybook/decorators.tsx
