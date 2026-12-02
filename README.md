@@ -13,7 +13,7 @@
 
 - 🤝 **React parity** — the same Storybook features you get with React
 - 🔀 **Solid 1 and Solid 2** — one adapter for both major versions
-- 🏭 **Type-safe stories** — [CSF 4](#csf-4) with `preview.meta()` and `meta.story()`; CSF 3 still works
+- 🏭 **Type-safe stories** — [CSF 4](#csf-4) with `preview.meta()` and `meta.story()`, and CSF 3 still works
 - 📚 **Docgen** — [props and descriptions](#docgen) in Controls and Docs, read from your TypeScript components
 - 🧾 **Code snippets** — [JSX examples](#code-snippets) generated from your stories
 - 🤖 **AI tools** — the [components manifest](#components-manifest) and [Storybook MCP](#mcp) for your agents
