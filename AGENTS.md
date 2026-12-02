@@ -30,9 +30,11 @@ bun run lint
 bun run build
 bun run lab # build JS, then Storybook in examples/lab
 bun run check-docgen # lab static build + docgen check
+bun run check-ui # lab static build, then edit Controls and toggle toolbar tools in Chromium
+bun run check-ui:solid1 # the same for the Solid 1 example
 ```
 
-Verify with the smallest command that covers the change. Renderer/docgen work usually needs `bun run test`; preset or lab-only work may also need `bun run lab` or `bun run check-docgen`.
+Verify with the smallest command that covers the change. Renderer/docgen work usually needs `bun run test`; preset or lab-only work may also need `bun run lab` or `bun run check-docgen`. Renderer changes also need `bun run check-ui` (and `check-ui:solid1` for Solid 1): unit tests simulate Storybook, this drives the real UI.
 
 ## Conventions
 

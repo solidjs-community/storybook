@@ -10,7 +10,9 @@
         "typecheck": "tsc --noEmit",
         "lint": "eslint . --config ../../eslint.config.mjs --fix --max-warnings=9999 --quiet",
         "check-docgen": "bun scripts/check-docgen.ts",
-        "check-solid1-render": "bun scripts/check-solid1-render.ts"
+        "check-solid1-render": "bun scripts/check-solid1-render.ts",
+        "check-ui": "bun scripts/check-ui.ts --static storybook-static --story tests-controls--default --docs tests-controls--docs",
+        "check-ui:solid1": "bun scripts/check-ui.ts --static ../solid1/storybook-static --story solid-1-counter--default --docs solid-1-counter--docs"
     },
     "dependencies": {
         "@design-system/button": "file:./packages/design-system-button",
