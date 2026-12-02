@@ -22,15 +22,7 @@
 
 ## 📦 Compatibility
 
-| Tool | Supported versions |
-| --- | --- |
-| Storybook | 11.x: 11.0.0 or later, and the 11.1 to 11.4 prereleases |
-| Solid 2 | `solid-js@^2`, `@solidjs/web@^2` and `@solidjs/vite-plugin@^3` |
-| Solid 1 | `solid-js@^1.8` and `vite-plugin-solid@^2` |
-| Vite | 6.3, 7 and 8 |
-| Node.js | 22.12 or later |
-
-Package majors follow Storybook: 11.x is for Storybook 11, 10.x for Storybook 10. See the [Migration Guide](./MIGRATION.md) to upgrade.
+Package majors follow Storybook: 11.x is for Storybook 11, 10.x for Storybook 10.
 
 ## 🚀 Getting Started
 
