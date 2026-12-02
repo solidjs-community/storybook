@@ -12,7 +12,7 @@
 ## ✨ Features
 
 - 🤝 **React parity** — the same Storybook features you get with React
-- 🔀 **Solid 1 and Solid 2** — works with Solid 1.8 and later
+- 🔀 **Solid 1 and Solid 2** — works with SolidJS and SolidJS 2
 - 🏭 **Type-safe stories** — [CSF 4](#csf-4) with `preview.meta()` and `meta.story()`, and CSF 3 still works
 - 📚 **Docgen** — [props and descriptions](#docgen) in Controls and Docs, read from your TypeScript components
 - 🧾 **Code snippets** — [JSX examples](#code-snippets) generated from your stories
