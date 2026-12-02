@@ -12,7 +12,7 @@
 ## ✨ Features
 
 - 🤝 **React parity** — the same Storybook features you get with React
-- 🔀 **Solid 1 and Solid 2** — one adapter for both major versions
+- 🔀 **Solid 1 and Solid 2** — works with Solid 1.8 and later
 - 🏭 **Type-safe stories** — [CSF 4](#csf-4) with `preview.meta()` and `meta.story()`, and CSF 3 still works
 - 📚 **Docgen** — [props and descriptions](#docgen) in Controls and Docs, read from your TypeScript components
 - 🧾 **Code snippets** — [JSX examples](#code-snippets) generated from your stories
@@ -39,7 +39,7 @@ Open the URL shown in the terminal.
 
 ## ⚙️ Manual Configuration
 
-Add the Solid plugin to your `vite.config.ts`: `@solidjs/vite-plugin` for Solid 2 or `vite-plugin-solid@^2` for Solid 1. Storybook uses your Vite config, so the plugin must be there.
+Storybook uses your Vite config, so make sure it includes the Solid plugin: `@solidjs/vite-plugin` for Solid 2 or `vite-plugin-solid@^2` for Solid 1.
 
 Use CSF 4 to configure Storybook and write your first story. CSF 3 is [below](#csf-3).
 
