@@ -22,7 +22,7 @@
 
 ## 📦 Compatibility
 
-Package majors follow Storybook: 11.x is for Storybook 11, 10.x for Storybook 10.
+Package majors follow Storybook: 11.x is for Storybook 11, 10.x for Storybook 10, 9.x for Storybook 9.
 
 ## 🚀 Getting Started
 
@@ -35,13 +35,13 @@ npm run storybook
 
 Open the URL shown in the terminal.
 
-`create-storybook` installs Storybook with this framework and adds example stories. You only need the Manual Configuration section below if you set Storybook up by hand or want to change the generated setup.
+`create-storybook` installs Storybook with this framework and adds example stories.
 
 ## ⚙️ Manual Configuration
 
 Storybook uses your Vite config, so make sure it includes the Solid plugin: `@solidjs/vite-plugin` for Solid 2 or `vite-plugin-solid@^2` for Solid 1.
 
-Use CSF 4 to configure Storybook and write your first story. CSF 3 is [below](#csf-3).
+Use CSF 4 to configure Storybook and write your first story.
 
 ### CSF 4
 
@@ -237,7 +237,7 @@ See the [Migration Guide](./MIGRATION.md) for 9 → 10 and 10 → 11.
 
 Issues and pull requests are welcome. [Report a bug or suggest a change](https://github.com/solidjs-community/storybook/issues).
 
-For any agent-driven changes, follow [Briefback](https://github.com/reforma-ai/briefback). Agents work on this repository in [Clowdy](https://github.com/reforma-ai/clowdy).
+For any agent-driven changes, follow [Briefback](https://github.com/reforma-ai/briefback). I work on this repository with [Clowdy](https://github.com/reforma-ai/clowdy), a desktop app where I chat with an orchestrator and watch tasks, agents and documents while the agents do the engineering.
 
 ## 📖 License
 
