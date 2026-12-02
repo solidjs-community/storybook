@@ -60,6 +60,10 @@ jobs:
             - name: Docgen lab check
               run: bun run check-docgen
 
+            - name: Check the lab UI
+              working-directory: examples/lab
+              run: bun run check-ui
+
             - name: Vitest browser tests (lab)
               working-directory: examples/lab
               run: bun run test
@@ -77,3 +81,7 @@ jobs:
             - name: Render the Solid 1 example
               working-directory: examples/lab
               run: bun run check-solid1-render
+
+            - name: Check the Solid 1 UI
+              working-directory: examples/lab
+              run: bun run check-ui:solid1
