@@ -233,7 +233,7 @@ With CSF 3, put the same `decorators` array in your exported preview object. See
 
 Issues and pull requests are welcome. [Report a bug or suggest a change](https://github.com/solidjs-community/storybook/issues).
 
-For any agent-driven changes, follow [Briefback](https://github.com/reforma-ai/briefback). I work on this repository with [Clowdy](https://github.com/reforma-ai/clowdy), a desktop app where I chat with an orchestrator and watch tasks, agents and documents while the agents do the engineering.
+Agent-driven changes follow [Briefback](https://github.com/reforma-ai/briefback), a spec-driven workflow: research, grill, plan, then build stage by stage. I run it in [Clowdy](https://github.com/reforma-ai/clowdy), the best desktop app to work with agents, orchestrate workflows and watch tasks.
 
 ## 📖 License
 
