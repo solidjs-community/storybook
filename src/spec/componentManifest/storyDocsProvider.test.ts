@@ -2,12 +2,16 @@ import { join, relative } from 'node:path';
 import { getComponentIdFromEntry } from 'storybook/internal/common';
 import { stripHoles } from 'storybook/internal/docs-tools';
 import { dedent } from 'ts-dedent';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { experimental_storyDocsProvider } from '../../internal/componentManifest/docgen/storyDocsProvider';
 import { cleanupSpecTempDirs, createSpecTempDir, writeSpecFiles } from '../helpers/tempProject';
 
-import type { IndexEntry, Options } from 'storybook/internal/types';
+import type { IndexEntry, Options, StoryDocsPayload, StoryDocsProviderInput } from 'storybook/internal/types';
+
+type ListStoryDocsProvider = {
+    extract: (inputs: readonly StoryDocsProviderInput[]) => Promise<PromiseSettledResult<StoryDocsPayload | undefined>[]>;
+};
 
 const tempDirs: string[] = [];
 
@@ -257,5 +261,134 @@ describe('experimental_storyDocsProvider', () => {
         const payload = await provider.extract({ entry });
 
         expect(payload).toMatchObject({ id: getComponentIdFromEntry(entry), name: 'FancyButton' });
+    });
+
+    describe('list API (>= 11.0.8)', () => {
+        it('returns an empty list without calling downstream for empty inputs', async() => {
+            const nextExtract = vi.fn(async() => []);
+            const provider = (await experimental_storyDocsProvider(
+                { extract: nextExtract as never },
+                {} as Options
+            )) as unknown as ListStoryDocsProvider;
+
+            expect(await provider.extract([])).toEqual([]);
+            expect(nextExtract).not.toHaveBeenCalled();
+        });
+
+        it('extracts a list in order, forwards the full list downstream once, and isolates per-item failures', async() => {
+            const dir = createSpecTempDir(tempDirs);
+
+            writeSpecFiles(dir, {
+                'package.json': JSON.stringify({ name: 'my-app', private: true }),
+                'Button.tsx': BUTTON,
+                'Button.stories.tsx': dedent`
+                    import { Button } from './Button';
+
+                    export default { title: 'Example/Button', component: Button };
+                    export const Primary = { args: { label: 'Go' } };
+                `,
+                'BrokenDownstream.stories.tsx': dedent`
+                    import { Button } from './Button';
+
+                    export default { title: 'Example/Broken', component: Button };
+                    export const Primary = { args: { label: 'Go' } };
+                `,
+            });
+
+            const mdxDownstream: StoryDocsPayload = {
+                id: 'example-docs',
+                name: 'Docs',
+                path: './Docs.mdx',
+                stories: {},
+            };
+            const nextExtract = vi.fn(async(inputs: readonly StoryDocsProviderInput[]) =>
+                inputs.map(({ entry }): PromiseSettledResult<StoryDocsPayload | undefined> => {
+                    if (entry.importPath?.endsWith('.mdx')) {
+                        return { status: 'fulfilled', value: mdxDownstream };
+                    }
+
+                    if (entry.importPath?.includes('BrokenDownstream')) {
+                        return { status: 'rejected', reason: new Error('downstream failed') };
+                    }
+
+                    if (entry.importPath?.includes('Button.stories.tsx')) {
+                        return {
+                            status: 'fulfilled',
+                            value: { id: 'downstream', name: 'Downstream', path: 'other', import: 'downstream import', stories: {} },
+                        };
+                    }
+
+                    return { status: 'fulfilled', value: undefined };
+                })
+            );
+            const provider = (await experimental_storyDocsProvider(
+                { extract: nextExtract as never },
+                {} as Options
+            )) as unknown as ListStoryDocsProvider;
+
+            const inputs = [
+                { entry: storyEntry(join(dir, 'Button.stories.tsx'), 'Example/Button') },
+                { entry: storyEntry(join(dir, 'Docs.mdx'), 'Example/Docs') },
+                { entry: storyEntry(join(dir, 'Missing.stories.tsx'), 'Example/Missing') },
+                { entry: storyEntry(join(dir, 'BrokenDownstream.stories.tsx'), 'Example/Broken') },
+            ];
+            const results = await provider.extract(inputs);
+
+            expect(nextExtract).toHaveBeenCalledTimes(1);
+            expect(nextExtract).toHaveBeenCalledWith(inputs);
+            expect(results[0]).toMatchObject({
+                status: 'fulfilled',
+                value: {
+                    id: 'example-button',
+                    import: "import { Button } from './Button';",
+                    stories: {
+                        'example-button--primary': { snippet: 'const Primary = () => <Button label="Go" />;' },
+                    },
+                },
+            });
+            expect(results[1]).toEqual({ status: 'fulfilled', value: mdxDownstream });
+            expect(results[2]).toEqual({ status: 'fulfilled', value: undefined });
+            expect(results[3]).toMatchObject({
+                status: 'rejected',
+                reason: expect.objectContaining({ message: 'downstream failed' }),
+            });
+        });
+
+        it('rejects all items when downstream throws or returns the wrong number of results', async() => {
+            const dir = createSpecTempDir(tempDirs);
+
+            writeSpecFiles(dir, {
+                'package.json': JSON.stringify({ name: 'my-app', private: true }),
+                'Button.stories.tsx': `export default { title: 'Example/Button' };\nexport const Primary = {};`,
+            });
+
+            const inputs = [
+                { entry: storyEntry(join(dir, 'Button.stories.tsx'), 'Example/Button') },
+                { entry: storyEntry(join(dir, 'Other.stories.tsx'), 'Example/Other') },
+            ];
+            const mismatchProvider = (await experimental_storyDocsProvider(
+                { extract: (async() => []) as never },
+                {} as Options
+            )) as unknown as ListStoryDocsProvider;
+            const mismatchResults = await mismatchProvider.extract(inputs);
+
+            expect(mismatchResults).toHaveLength(2);
+            expect(mismatchResults.every(result => result.status === 'rejected')).toBe(true);
+
+            const throwingProvider = (await experimental_storyDocsProvider(
+                {
+                    extract: (async() => {
+                        throw new Error('downstream crashed');
+                    }) as never,
+                },
+                {} as Options
+            )) as unknown as ListStoryDocsProvider;
+            const throwingResults = await throwingProvider.extract(inputs);
+
+            expect(throwingResults).toEqual([
+                { status: 'rejected', reason: expect.objectContaining({ message: 'downstream crashed' }) },
+                { status: 'rejected', reason: expect.objectContaining({ message: 'downstream crashed' }) },
+            ]);
+        });
     });
 });

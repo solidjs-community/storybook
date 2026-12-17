@@ -2,7 +2,7 @@ import ts from '@typescript/typescript6';
 import { join, relative } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { extractDocgen } from '../../internal/componentManifest/docgen/docgen-worker';
+import { createDocgenProvider, extractDocgen } from '../../internal/componentManifest/docgen/docgen-worker';
 import { SolidComponentMetaManager } from '../../internal/componentManifest/solidComponentMeta/SolidComponentMetaManager';
 import { cleanupSpecTempDirs, createSpecTempDir, writeSpecFiles } from '../helpers/tempProject';
 
@@ -257,5 +257,38 @@ describe('docgen worker payload', () => {
         });
 
         expect(payload?.subcomponents?.['Glyph']).toMatchObject({ name: 'Glyph' });
+    });
+
+    it('extracts a single story through createDocgenProvider under Storybook 11.0.0', async() => {
+        const dir = createSpecTempDir(tempDirs);
+
+        writeSpecFiles(dir, {
+            'tsconfig.json': tsconfig,
+            'Button.tsx': buttonComponent,
+            'Button.stories.tsx': `
+                import { Button } from './Button';
+                export default { title: 'Example/Button', component: Button };
+                export const Primary = { args: { label: 'Click' } };
+            `,
+        });
+
+        const extract = createDocgenProvider()(async() => undefined);
+        const payload = await extract({
+            entry: {
+                type: 'story',
+                subtype: 'story',
+                id: 'example-button--primary',
+                name: 'Primary',
+                title: 'Example/Button',
+                importPath: `./${ relative(process.cwd(), join(dir, 'Button.stories.tsx')) }`,
+                tags: [],
+            } as DocgenProviderInput['entry'],
+        });
+
+        expect(payload).toMatchObject({
+            id: 'example-button',
+            name: 'Button',
+            description: 'A clickable button.',
+        });
     });
 });

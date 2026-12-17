@@ -92,6 +92,36 @@ export class SolidComponentMetaManager extends ComponentMetaManager<SolidCompone
         return project ?? super.getProjectForFile(fileName);
     }
 
+    /**
+     * Gives every project the files a batch will extract from it, using Solid's tsconfig lookup so
+     * each project builds its program once for the batch instead of once per component.
+     */
+    ensureComponentFiles(fileNames: readonly string[]): void {
+        const resolvedPaths = new Set(fileNames.map(fileName => path.resolve(fileName)));
+        const filesByProject = new Map<SolidComponentMetaProject, string[]>();
+
+        for (const resolvedPath of resolvedPaths) {
+            const project = this.getProjectForFile(resolvedPath);
+            const bucket = filesByProject.get(project);
+
+            if (bucket) {
+                bucket.push(resolvedPath);
+            }
+            else {
+                filesByProject.set(project, [resolvedPath]);
+            }
+        }
+
+        for (const [project, filesOfProject] of filesByProject) {
+            try {
+                project.ensureFiles(filesOfProject);
+            }
+            catch {
+                // A file that fails to join here still joins at its own extraction.
+            }
+        }
+    }
+
     extractFromComponentFile(
         componentPath: string,
         exportName: string,
