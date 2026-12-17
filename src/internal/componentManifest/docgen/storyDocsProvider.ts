@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+    createDocsModuleResolver,
     extractDeclaredSubcomponents,
     getComponentIdFromEntry,
     getStoryImportPathFromEntry,
@@ -20,8 +21,11 @@ import {
 import { getCodeSnippet } from '../../codeExamples/generateCodeSnippet';
 import { findMatchingComponent, getComponents, getFallbackImport, getImportablePackageName } from '../getComponents';
 
+import { isInputList, mergeDownstream, settleList } from './providerList';
+
+import type { ModuleResolver } from 'storybook/internal/common';
 import type { CsfFile, ImportRef } from 'storybook/internal/csf-tools';
-import type { StoryDoc, StoryDocsPayload, StoryDocsProvider, StoryDocsProviderInput, StoryDocsProviderPreset } from 'storybook/internal/types';
+import type { StoryDoc, StoryDocsPayload, StoryDocsProviderInput, StoryDocsProviderPreset } from 'storybook/internal/types';
 
 // One instance per process, so the module-resolution cache is shared; each build opens its own.
 const openStoryReferences = createStoryReferenceResolver();
@@ -67,7 +71,12 @@ function readStories(csf: CsfFile, snippetOf: (storyExport: string) => Partial<S
  * Story docs for one CSF file: each story's snippet with its template, description and summary, and
  * the import block core prepends to every snippet.
  */
-async function buildStoryDocs(importPath: string, title: string, id: string): Promise<StoryDocsPayload> {
+async function buildStoryDocs(
+    importPath: string,
+    title: string,
+    id: string,
+    moduleResolver = createDocsModuleResolver()
+): Promise<StoryDocsPayload> {
     const storyPath = join(process.cwd(), importPath);
     const storyFile = readFileSync(storyPath, 'utf8');
     const csf = loadCsf(storyFile, { makeTitle: () => title, fileName: storyPath }).parse();
@@ -79,6 +88,7 @@ async function buildStoryDocs(importPath: string, title: string, id: string): Pr
         csf,
         storyFilePath: storyPath,
         additionalComponentNames: extractDeclaredSubcomponents(csf).map(subcomponent => subcomponent.componentName),
+        resolver: moduleResolver,
     });
     const component = findMatchingComponent(allComponents, componentName, title);
     const resolver = createStoryArgsResolver(csf, { filePath: storyPath, ...openStoryReferences() });
@@ -103,34 +113,63 @@ async function buildStoryDocs(importPath: string, title: string, id: string): Pr
     return { ...base, ...(imports ? { import: imports } : {}), stories };
 }
 
+async function extractStoryDocsSafe(
+    input: StoryDocsProviderInput,
+    moduleResolver?: ModuleResolver
+): Promise<StoryDocsPayload | undefined> {
+    const { importPath, title, id } = readEntry(input.entry);
+
+    if (!importPath || !STORY_FILE_TEST_REGEXP.test(importPath)) {
+        return undefined;
+    }
+
+    try {
+        return await buildStoryDocs(importPath, title, id, moduleResolver);
+    }
+    catch {
+        return undefined;
+    }
+}
+
+// Overloaded across both <11.0.8 (single input) and >=11.0.8 (list of inputs) StoryDocsProvider contracts.
+type DualStoryDocsExtract = ((
+    input: StoryDocsProviderInput
+) => Promise<StoryDocsPayload | undefined>) & ((
+    inputs: readonly StoryDocsProviderInput[]
+) => Promise<PromiseSettledResult<StoryDocsPayload | undefined>[]>);
+
 export const experimental_storyDocsProvider: StoryDocsProviderPreset = async(next) => {
-    const extract: StoryDocsProvider['extract'] = async(input) => {
-        const { importPath, title, id } = readEntry(input.entry);
+    const nextExtract = next.extract.bind(next) as DualStoryDocsExtract;
+    const extract = (async(
+        inputOrInputs: StoryDocsProviderInput | readonly StoryDocsProviderInput[]
+    ) => {
+        if (isInputList(inputOrInputs)) {
+            if (inputOrInputs.length === 0) {
+                return [];
+            }
 
-        if (!importPath || !STORY_FILE_TEST_REGEXP.test(importPath)) {
-            return next.extract(input);
+            const moduleResolver = createDocsModuleResolver();
+            const [downstream, oursList] = await Promise.all([
+                settleList(inputOrInputs, inputs => nextExtract(inputs)),
+                Promise.all(inputOrInputs.map(input => extractStoryDocsSafe(input, moduleResolver))),
+            ]);
+
+            return inputOrInputs.map((_, index) => mergeDownstream(oursList[index], downstream[index]!));
         }
 
-        let ours: StoryDocsPayload | undefined;
-
-        try {
-            ours = await buildStoryDocs(importPath, title, id);
-        }
-        catch {
-            ours = undefined;
-        }
-
-        const downstream = await next.extract(input);
+        const ours = await extractStoryDocsSafe(inputOrInputs);
+        const downstream = await nextExtract(inputOrInputs);
 
         if (!ours) {
             return downstream;
         }
 
-        if (!downstream) {
-            return ours;
-        }
+        return downstream ? { ...downstream, ...ours } : ours;
+    }) as DualStoryDocsExtract;
 
-        return { ...downstream, ...ours };
+    return {
+        ...next,
+        extract,
+        printHole: fileURLToPath(import.meta.resolve('storybook-solidjs-vite/renderer/register-print-hole')),
     };
-    return { ...next, extract, printHole: fileURLToPath(import.meta.resolve('storybook-solidjs-vite/renderer/register-print-hole')) };
 };

@@ -207,20 +207,14 @@ function payloadProps(payload: DocgenPayload): Record<string, DocgenProp> {
     );
 }
 
-const extractDocgen = await createDocgenProvider()(async() => undefined);
+const nextDocgen = (inputs: unknown) => (
+    Array.isArray(inputs)
+        ? inputs.map(() => ({ status: 'fulfilled' as const, value: undefined }))
+        : undefined
+);
+const extractDocgen = await createDocgenProvider()(nextDocgen as never);
 
-async function checkDocgenProvider(scenario: Scenario) {
-    const payload = await extractDocgen({
-        entry: {
-            id: scenario.storyId,
-            title: scenario.storyTitle,
-            name: scenario.storyName,
-            importPath: scenario.storyImportPath,
-            type: 'story',
-            subtype: 'story',
-        },
-    }) as DocgenPayload | undefined;
-
+function assertScenarioPayload(scenario: Scenario, payload: DocgenPayload | undefined) {
     if (!payload) {
         fail(`${ scenario.label }: docgen provider returned nothing`);
     }
@@ -247,6 +241,50 @@ async function checkDocgenProvider(scenario: Scenario) {
     scenario.assert?.(props);
     assertArgTypeNames(scenario, payload.argTypes);
     ok(`${ scenario.label } → docgen props: ${ propNames.join(', ') }`);
+}
+
+function entryForScenario(scenario: Scenario) {
+    return {
+        entry: {
+            id: scenario.storyId,
+            title: scenario.storyTitle,
+            name: scenario.storyName,
+            importPath: scenario.storyImportPath,
+            type: 'story' as const,
+            subtype: 'story' as const,
+        },
+    };
+}
+
+async function checkDocgenProviders(list: Scenario[]) {
+    const common = await import('storybook/internal/common');
+    const usesListProvider = 'forEachInput' in common;
+
+    if (usesListProvider) {
+        const results = await (extractDocgen as unknown as (
+            inputs: ReturnType<typeof entryForScenario>[]
+        ) => Promise<PromiseSettledResult<DocgenPayload | undefined>[]>)(list.map(entryForScenario));
+
+        return list.map((scenario, index) => {
+            const result = results[index];
+
+            if (!result) {
+                fail(`${ scenario.label }: docgen provider returned no result entry`);
+            }
+
+            if (result.status === 'rejected') {
+                fail(`${ scenario.label }: docgen provider rejected: ${ String(result.reason) }`);
+            }
+
+            return result.value;
+        });
+    }
+
+    return Promise.all(
+        list.map(scenario => (extractDocgen as unknown as (
+            input: ReturnType<typeof entryForScenario>
+        ) => Promise<DocgenPayload | undefined>)(entryForScenario(scenario)))
+    );
 }
 
 async function checkArgTypesScenario(scenario: Scenario) {
@@ -336,8 +374,10 @@ function checkBuiltSnapshots() {
 
 console.log('Docgen lab — provider + argTypes checks\n');
 
-for (const scenario of scenarios) {
-    await checkDocgenProvider(scenario);
+const providerPayloads = await checkDocgenProviders(scenarios);
+
+for (const [index, scenario] of scenarios.entries()) {
+    assertScenarioPayload(scenario, providerPayloads[index]);
     await checkArgTypesScenario(scenario);
     console.log('');
 }

@@ -147,16 +147,16 @@ export async function getComponents({
     csf,
     storyFilePath,
     additionalComponentNames = [],
+    resolver = createDocsModuleResolver(),
 }: {
     csf: CsfFile;
     storyFilePath: string;
     additionalComponentNames?: string[];
+    resolver?: ModuleResolver;
 }): Promise<ComponentRef[]> {
     const componentSet = new Set<string>();
     const componentDepth = new Map<string, number>();
     const localToImport = collectImportBindings(csf.program);
-    // One per call: a resolver caches what it finds missing, and a story may add its component later.
-    const resolver = createDocsModuleResolver();
 
     addImportEqualsBindings(csf.program, localToImport);
     // Number of JSX elements enclosing each node, counting the node itself when it is one.

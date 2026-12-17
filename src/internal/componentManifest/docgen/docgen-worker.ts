@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
 	componentPathFromStory,
+	createDocsModuleResolver,
 	createLazyDocgenMiddleware,
 	extractDeclaredSubcomponents,
 	getComponentIdFromEntry,
@@ -27,9 +28,13 @@ import {
 import { SolidComponentMetaManager } from '../solidComponentMeta/SolidComponentMetaManager';
 import { solidComponentDocToArgTypesData } from '../toDocgenInfo';
 
+import { isInputList } from './providerList';
+
+import type { ModuleResolver } from 'storybook/internal/common';
 import type { CsfFile } from 'storybook/internal/csf-tools';
 import type {
 	DocgenError,
+	DocgenMiddleware,
 	DocgenPayload,
 	DocgenProviderInput,
 	DocgenSubcomponent,
@@ -137,10 +142,23 @@ function missingSubcomponentPayload(declaredName: string, storyFilePath: string)
 	};
 }
 
-export async function extractDocgen(
-	manager: SolidComponentMetaManager,
-	input: DocgenProviderInput
-): Promise<DocgenPayload | undefined> {
+interface PreparedDocgenInput {
+	id: string;
+	title: string;
+	importPath: string;
+	storyPath: string;
+	storyFile: string;
+	csf: CsfFile;
+	declaredSubcomponents: ReturnType<typeof extractDeclaredSubcomponents>;
+	allComponents: Awaited<ReturnType<typeof getComponents>>;
+	component: ReturnType<typeof findMatchingComponent>;
+	referencedArgNames: ReturnType<typeof collectCsfArgNames>;
+}
+
+async function prepareDocgenInput(
+	input: DocgenProviderInput,
+	resolver: ModuleResolver
+): Promise<PreparedDocgenInput | undefined> {
 	const { importPath, title, id } = readEntry(input.entry);
 
 	if (!importPath) {
@@ -155,9 +173,59 @@ export async function extractDocgen(
 		csf,
 		storyFilePath: storyPath,
 		additionalComponentNames: declaredSubcomponents.map(subcomponent => subcomponent.componentName),
+		resolver,
 	});
 	const component = findMatchingComponent(allComponents, csf._meta?.component, title);
 	const referencedArgNames = collectCsfArgNames(csf);
+
+	return {
+		id,
+		title,
+		importPath,
+		storyPath,
+		storyFile,
+		csf,
+		declaredSubcomponents,
+		allComponents,
+		component,
+		referencedArgNames,
+	};
+}
+
+function collectComponentFiles(prepared: PreparedDocgenInput): string[] {
+	const files: string[] = [];
+
+	if (prepared.component?.path && prepared.component.importName) {
+		files.push(prepared.component.path);
+	}
+
+	for (const declared of prepared.declaredSubcomponents) {
+		const resolved = findExactComponentMatch(prepared.allComponents, declared.componentName);
+
+		if (resolved?.path && resolved.importName) {
+			files.push(resolved.path);
+		}
+	}
+
+	return files;
+}
+
+function finishDocgen(
+	manager: SolidComponentMetaManager,
+	prepared: PreparedDocgenInput
+): DocgenPayload {
+	const {
+		id,
+		title,
+		importPath,
+		storyPath,
+		storyFile,
+		csf,
+		declaredSubcomponents,
+		allComponents,
+		component,
+		referencedArgNames,
+	} = prepared;
 
 	if (component?.path && component.importName) {
 		const extracted = manager.extractFromComponentFile(
@@ -226,6 +294,67 @@ export async function extractDocgen(
 	};
 }
 
+export async function extractDocgen(
+	manager: SolidComponentMetaManager,
+	input: DocgenProviderInput,
+	resolver = createDocsModuleResolver()
+): Promise<DocgenPayload | undefined> {
+	const prepared = await prepareDocgenInput(input, resolver);
+
+	return prepared ? finishDocgen(manager, prepared) : undefined;
+}
+
+async function extractDocgenSafe(
+	manager: SolidComponentMetaManager,
+	input: DocgenProviderInput
+): Promise<DocgenPayload | undefined> {
+	try {
+		return await extractDocgen(manager, input);
+	}
+	catch {
+		return undefined;
+	}
+}
+
+async function extractDocgenList(
+	manager: SolidComponentMetaManager,
+	inputs: readonly DocgenProviderInput[]
+): Promise<PromiseSettledResult<DocgenPayload | undefined>[]> {
+	if (inputs.length === 0) {
+		return [];
+	}
+
+	const resolver = createDocsModuleResolver();
+	const prepared = await Promise.all(
+		inputs.map(async(input) => {
+			try {
+				return await prepareDocgenInput(input, resolver);
+			}
+			catch {
+				return undefined;
+			}
+		})
+	);
+	const componentFiles = prepared.flatMap(item => (item ? collectComponentFiles(item) : []));
+
+	if (componentFiles.length > 0) {
+		manager.ensureComponentFiles(componentFiles);
+	}
+
+	return prepared.map((item): PromiseSettledResult<DocgenPayload | undefined> => {
+		if (!item) {
+			return { status: 'fulfilled', value: undefined };
+		}
+
+		try {
+			return { status: 'fulfilled', value: finishDocgen(manager, item) };
+		}
+		catch {
+			return { status: 'fulfilled', value: undefined };
+		}
+	});
+}
+
 /**
  * The manager the worker keeps for its whole life. It watches the directories of the files its
  * programs read, so an edit to a file the component only imports (a types file, a barrel between the
@@ -240,16 +369,27 @@ export function createDocgenManager() {
 	return manager;
 }
 
-export function createDocgenProvider() {
-	return createLazyDocgenMiddleware({
+// Overloaded across both <11.0.8 (single input) and >=11.0.8 (list of inputs) middleware contracts.
+type DualDocgenExtract = ((
+	manager: SolidComponentMetaManager,
+	input: DocgenProviderInput
+) => Promise<DocgenPayload | undefined>) & ((
+	manager: SolidComponentMetaManager,
+	inputs: readonly DocgenProviderInput[]
+) => Promise<PromiseSettledResult<DocgenPayload | undefined>[]>);
+
+export function createDocgenProvider(): DocgenMiddleware {
+	const extract = ((
+		manager: SolidComponentMetaManager,
+		inputOrInputs: DocgenProviderInput | readonly DocgenProviderInput[]
+	) => (
+		isInputList(inputOrInputs)
+			? extractDocgenList(manager, inputOrInputs)
+			: extractDocgenSafe(manager, inputOrInputs)
+	)) as DualDocgenExtract;
+
+	return createLazyDocgenMiddleware<SolidComponentMetaManager>({
 		createManager: async() => createDocgenManager(),
-		extract: async(manager, input) => {
-			try {
-				return await extractDocgen(manager, input);
-			}
-			catch {
-				return undefined;
-			}
-		},
+		extract,
 	});
 }
