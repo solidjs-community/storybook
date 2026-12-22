@@ -8,8 +8,8 @@
         "@storybook/builder-vite": "^11.0.0",
         "@storybook/global": "^5.0.0",
         "@typescript/typescript6": "^6.0.2",
-        "@volar/language-core": "^2.4.28",
-        "@volar/typescript": "^2.4.28",
+        "@volar/language-core": "~2.4.28",
+        "@volar/typescript": "~2.4.28",
         "semver": "^7.8.5",
       },
       "devDependencies": {
