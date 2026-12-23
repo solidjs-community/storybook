@@ -21,4 +21,13 @@ export {
 
 export { serializeComponentDoc } from './serializeComponentDoc';
 
-export { resolvePropDeclarationType, serializeType } from './serializeType';
+export {
+    resolvePropDeclarationType,
+    serializeType,
+    serializeUnionMemberTypes,
+} from './serializeType';
+
+export type {
+    SolidDocgenTypeChecker,
+    SolidDocgenTypeScript,
+} from './tsContract';

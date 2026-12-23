@@ -4,14 +4,19 @@ import {
     SOLID_COMPONENT_TYPE_ALIASES,
 } from './typeUtils';
 
-import type ts from '@typescript/typescript6';
 import type { ComponentRef, ResolvedComponent } from '../types';
+import type {
+    SolidDocgenSourceFile,
+    SolidDocgenType,
+    SolidDocgenTypeChecker,
+    SolidDocgenTypeScript,
+} from './tsContract';
 
 export function resolvePropsFromComponentType(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    componentType: ts.Type
-): ts.Type | undefined {
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    componentType: SolidDocgenType
+): SolidDocgenType | undefined {
     const callSigs = componentType.getCallSignatures();
 
     if (callSigs.length > 0) {
@@ -35,7 +40,7 @@ export function resolvePropsFromComponentType(
     }
 
     for (const sig of componentType.getConstructSignatures()) {
-        const propsSym = sig.getReturnType().getProperty('props');
+        const propsSym = checker.getPropertyOfType(sig.getReturnType(), 'props');
 
         if (propsSym) {
             const propsType = checker.getTypeOfSymbol(propsSym);
@@ -65,9 +70,9 @@ export function resolvePropsFromComponentType(
 
 /** Resolves the props of the component a source file exports. */
 export function resolveFromComponentFile(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    componentSourceFile: ts.SourceFile,
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    componentSourceFile: SolidDocgenSourceFile,
     exportName: string,
     componentRef: ComponentRef
 ): ResolvedComponent | undefined {
@@ -107,9 +112,9 @@ export function resolveFromComponentFile(
 }
 
 export function isSolidComponentType(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    type: ts.Type,
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    type: SolidDocgenType,
     depth = 0
 ): boolean {
     if (depth > MAX_UNWRAP_DEPTH) {

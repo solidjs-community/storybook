@@ -248,4 +248,29 @@ describe('serializeType via SolidComponentMetaProject', () => {
             'mode'
         )?.name).toBe('enum');
     });
+
+    it('maps a 1-element keyof typeof const array to number literal 0', () => {
+        expect(extractPropType(
+            `const ONLY = ['only'] as const;
+             interface Props { index: keyof typeof ONLY; }
+             export function Example(props: Props) { return null; }`,
+            'index'
+        )).toEqual({
+            name: 'number',
+            raw: '0',
+        });
+    });
+
+    it('preserves boolean without flattening to false | true across discriminated union branches', () => {
+        expect(extractPropType(
+            `type Props =
+               | { kind: 'a'; val: boolean }
+               | { kind: 'b'; val: string };
+             export function Example(props: Props) { return null; }`,
+            'val'
+        )).toEqual({
+            name: 'boolean | string',
+            raw: 'boolean | string',
+        });
+    });
 });
