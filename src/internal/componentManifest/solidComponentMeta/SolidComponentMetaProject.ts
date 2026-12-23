@@ -1,5 +1,3 @@
-import { createLanguage, FileMap, type SourceScript } from '@volar/language-core';
-import { createLanguageServiceHost, resolveFileLanguageId } from '@volar/typescript';
 import * as path from 'node:path';
 import {
     type FileSnapshotCache,
@@ -15,8 +13,8 @@ import type { SolidComponentDoc } from '../types';
 /**
  * One TypeScript LanguageService per tsconfig, shaped like React's `ComponentMetaProject`. Core's
  * `ProgramBackedProject` answers the manager's membership and lifecycle questions and its
- * `ProjectFileTracker` owns snapshot freshness; this class builds the Volar-backed service and
- * runs the Solid prop extraction.
+ * `ProjectFileTracker` owns snapshot freshness; this class builds the TypeScript language service
+ * and runs the Solid prop extraction.
  */
 export class SolidComponentMetaProject extends ProgramBackedProject<ts.IScriptSnapshot, ts.SourceFile | undefined> {
     protected readonly service: ts.LanguageService;
@@ -38,53 +36,39 @@ export class SolidComponentMetaProject extends ProgramBackedProject<ts.IScriptSn
             getCommandLineFn
         );
 
-        const language = createLanguage(
-            [{ getLanguageId: fileName => resolveFileLanguageId(fileName) }],
-            new FileMap(typescript.sys.useCaseSensitiveFileNames) as Map<string, SourceScript<string>>,
-            (fileName, includeFsFiles) => {
-                if (!includeFsFiles) {
-                    return;
-                }
-
-                const snapshot = this.files.getSnapshot(fileName);
-
-                if (snapshot) {
-                    language.scripts.set(fileName, snapshot);
-                }
-                else {
-                    language.scripts.delete(fileName);
-                }
-            }
-        );
-
-        const projectHost = {
+        const { sys } = typescript;
+        // Solid components are plain TS/JS/JSX/TSX files and need no virtual-code plugins, so we
+        // wire a LanguageServiceHost directly to ProjectFileTracker and typescript.sys.
+        const host: ts.LanguageServiceHost & { useSourceOfProjectReferenceRedirect: () => boolean } = {
+            getCompilationSettings: () => this.commandLine.options,
+            getProjectReferences: () => this.commandLine.projectReferences,
+            // TypeScript only re-reads script names, versions, and snapshots when this string moves.
+            getProjectVersion: () => this.files.getProjectVersion(),
+            getScriptFileNames: () => this.files.getScriptFileNames(),
+            getScriptVersion: fileName => this.files.getScriptVersion(fileName),
+            getScriptSnapshot: fileName => this.files.getSnapshot(fileName),
             getCurrentDirectory: () => (
                 this.configFileName
                     ? path.dirname(this.configFileName)
                     : commandLine.options.rootDir ?? process.cwd()
             ),
-            getCompilationSettings: () => this.commandLine.options,
-            getProjectReferences: () => this.commandLine.projectReferences,
-            getProjectVersion: () => this.files.getProjectVersion(),
-            getScriptFileNames: () => this.files.getScriptFileNames(),
+            getDefaultLibFileName: options => typescript.getDefaultLibFilePath(options),
+            useCaseSensitiveFileNames: () => sys.useCaseSensitiveFileNames,
+            getNewLine: () => sys.newLine,
+            fileExists: fileName => sys.fileExists(fileName),
+            readFile: (fileName, encoding) => sys.readFile(fileName, encoding),
+            ...(sys.realpath ? { realpath: sys.realpath.bind(sys) } : {}),
+            directoryExists: directoryName => sys.directoryExists(directoryName),
+            getDirectories: directoryName => sys.getDirectories(directoryName),
+            readDirectory: (dirName, extensions, exclude, include, depth) => (
+                sys.readDirectory(dirName, extensions, exclude, include, depth)
+            ),
+            // Like tsserver and React's docgen, read a referenced project's sources instead of its
+            // build output, which a project that was never built does not have. Internal flag.
+            useSourceOfProjectReferenceRedirect: () => true,
         };
 
-        // Volar is typed against `typescript`; we always pass @typescript/typescript6 (same API shape).
-        const { languageServiceHost } = createLanguageServiceHost(
-            typescript as never,
-            typescript.sys as never,
-            language,
-            s => s,
-            projectHost as never
-        );
-
-        this.service = typescript.createLanguageService(
-            Object.assign(languageServiceHost, {
-                // Like tsserver and React's docgen, read a referenced project's sources instead of its
-                // build output, which a project that was never built does not have. Internal flag.
-                useSourceOfProjectReferenceRedirect: () => true,
-            }) as never
-        );
+        this.service = typescript.createLanguageService(host);
     }
 
     getCommandLine(): ts.ParsedCommandLine {
