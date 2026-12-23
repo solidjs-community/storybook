@@ -1,5 +1,11 @@
 # storybook-solidjs-vite
 
+## 11.0.3
+
+### Patch Changes
+
+- ec9a59c: Remove unused `@volar/language-core` and `@volar/typescript` dependencies by using TypeScript's `LanguageServiceHost` directly in `SolidComponentMetaProject`.
+
 ## 11.0.2
 
 ### Patch Changes
