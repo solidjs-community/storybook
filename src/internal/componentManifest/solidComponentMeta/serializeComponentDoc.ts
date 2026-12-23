@@ -9,15 +9,25 @@ import {
     propsTypeHasInterfaceHeritage,
     shouldIncludeComponentProp,
 } from './domProps';
-import { resolvePropDeclarationType, serializeType } from './serializeType';
+import {
+    resolvePropDeclarationType,
+    serializeType,
+    serializeUnionMemberTypes,
+} from './serializeType';
 import { resolveAliasedSymbol } from './typeUtils';
 
-import type ts from '@typescript/typescript6';
 import type { ResolvedComponent, SerializedProp, SolidComponentDoc } from '../types';
+import type {
+    SolidDocgenNode,
+    SolidDocgenSourceFile,
+    SolidDocgenSymbol,
+    SolidDocgenTypeChecker,
+    SolidDocgenTypeScript,
+} from './tsContract';
 
 function extractDefaultValueFromJsDoc(
-    checker: ts.TypeChecker,
-    prop: ts.Symbol
+    checker: SolidDocgenTypeChecker,
+    prop: SolidDocgenSymbol
 ): { value: string } | undefined {
     const defaultTag = prop.getJsDocTags(checker).find(tag => tag.name === 'default');
     const value = defaultTag?.text?.map(part => part.text).join('').trim();
@@ -30,10 +40,10 @@ function extractDefaultValueFromJsDoc(
 }
 
 function extractDestructuringDefaultValue(
-    typescript: typeof ts,
-    componentNode: ts.Node,
+    typescript: SolidDocgenTypeScript,
+    componentNode: SolidDocgenNode,
     propName: string,
-    sourceFile: ts.SourceFile
+    sourceFile: SolidDocgenSourceFile
 ): string | undefined {
     const fn = (
         typescript.isFunctionDeclaration(componentNode)
@@ -74,14 +84,14 @@ function extractDestructuringDefaultValue(
 }
 
 export function serializeComponentDoc(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
     {
         sourceFile,
         resolvedComponent,
         referencedArgNames,
     }: {
-        sourceFile: ts.SourceFile;
+        sourceFile: SolidDocgenSourceFile;
         resolvedComponent: ResolvedComponent;
         referencedArgNames?: ReadonlySet<string>;
     }
@@ -112,14 +122,33 @@ export function serializeComponentDoc(
         }
 
         const propName = prop.getName();
-        const unionPropType = resolveUnionPropType(typescript, checker, propsType, propName);
-        const resolvedPropType = resolvePropDeclarationType(typescript, checker, prop, contextNode);
-        const propType = unionPropType === undefined ? resolvedPropType : unionPropType;
-        const unionOptional = isPropOptionalInUnion(typescript, propsType, propName);
-        const isOptional = unionOptional ?? (
-            !!(prop.flags & typescript.SymbolFlags.Optional)
-            || !!(propType.flags & typescript.TypeFlags.Undefined)
-        );
+        const unionPropTypes = resolveUnionPropType(typescript, checker, propsType, propName);
+        const unionOptional = isPropOptionalInUnion(typescript, checker, propsType, propName);
+
+        let isOptional: boolean;
+        let serializedType: SerializedProp['type'];
+
+        if (unionPropTypes !== undefined) {
+            isOptional = unionOptional ?? false;
+            serializedType = serializeUnionMemberTypes(
+                typescript,
+                checker,
+                unionPropTypes,
+                !isOptional,
+                propName
+            );
+        }
+        else {
+            const resolvedProp = resolvePropDeclarationType(typescript, checker, prop, contextNode);
+
+            isOptional = unionOptional ?? (
+                !!(prop.flags & typescript.SymbolFlags.Optional)
+                || !!(resolvedProp.type.flags & typescript.TypeFlags.Undefined)
+            );
+            serializedType = resolvedProp.serializedType
+                ?? serializeType(typescript, checker, resolvedProp.type, !isOptional, propName);
+        }
+
         const description = typescript.displayPartsToString(prop.getDocumentationComment(checker));
         const jsDocDefault = extractDefaultValueFromJsDoc(checker, prop);
         const destructuringDefault = extractDestructuringDefaultValue(
@@ -139,7 +168,7 @@ export function serializeComponentDoc(
             ...(defaultValue ? { defaultValue } : {}),
             ...(conditionalIf ? { if: conditionalIf } : {}),
             required: !isOptional,
-            type: serializeType(typescript, checker, propType, !isOptional, propName),
+            type: serializedType,
         };
     }
 

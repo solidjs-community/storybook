@@ -3,16 +3,30 @@ import {
     trySerializeDiscriminatedUnionEnumFromMembers,
 } from './discriminatedUnion';
 import {
-    asExtendedChecker,
     isBooleanLiteralType,
     isLiteralType,
     isNullishType,
     literalTypeToDocgenValue,
     MAX_SERIALIZATION_DEPTH,
+    serializeEnumFromLiteralTypes,
 } from './typeUtils';
 
-import type ts from '@typescript/typescript6';
 import type { SerializedProp } from '../types';
+import type {
+    SolidDocgenIdentifier,
+    SolidDocgenIndexedAccessTypeNode,
+    SolidDocgenNode,
+    SolidDocgenPropertySignature,
+    SolidDocgenSymbol,
+    SolidDocgenType,
+    SolidDocgenTypeChecker,
+    SolidDocgenTypeNode,
+    SolidDocgenTypeQueryNode,
+    SolidDocgenTypeScript,
+    SolidDocgenUnionType,
+} from './tsContract';
+
+const ARRAY_SYMBOL_NAMES = new Set(['Array', 'ReadonlyArray']);
 
 function parseStringLiteralToken(token: string) {
     if (
@@ -55,10 +69,10 @@ function tryParseStringUnion(typeName: string): SerializedProp['type'] | undefin
 }
 
 function resolveKeyofTypeofConstArray(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    declaration: ts.PropertySignature
-): ts.Type | undefined {
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    declaration: SolidDocgenPropertySignature
+): SerializedProp['type'] | undefined {
     const typeNode = declaration.type;
 
     if (
@@ -71,14 +85,14 @@ function resolveKeyofTypeofConstArray(
 
     const operand = typeNode.type;
 
-    if (!operand || !typescript.isTypeQueryNode(operand)) {
+    if (!operand || operand.kind !== typescript.SyntaxKind.TypeQuery) {
         return undefined;
     }
 
-    const typeQuery = operand as ts.TypeQueryNode & { expr?: ts.EntityName };
+    const typeQuery = operand as SolidDocgenTypeQueryNode;
     const queryName = typeQuery.exprName ?? typeQuery.expr;
 
-    let identifier: ts.Identifier | undefined;
+    let identifier: SolidDocgenIdentifier | undefined;
 
     if (queryName && typescript.isIdentifier(queryName)) {
         identifier = queryName;
@@ -116,24 +130,40 @@ function resolveKeyofTypeofConstArray(
         return undefined;
     }
 
-    const indexTypes = elements.map((_, index) => asExtendedChecker(checker).getNumberLiteralType(index));
+    if (elements.length === 1) {
+        return { name: 'number', raw: '0' };
+    }
 
-    return asExtendedChecker(checker).getUnionType(indexTypes);
+    const indices = elements.map((_, index) => index);
+
+    return {
+        name: 'enum',
+        raw: indices.join(' | '),
+        value: indices.map(index => ({ value: String(index) })),
+    };
 }
 
-function isEmptyStringLiteral(type: ts.Type) {
+function isEmptyStringLiteral(type: SolidDocgenType) {
     return type.isStringLiteral() && type.value === '';
 }
 
-function isFalseBooleanLiteral(checker: ts.TypeChecker, type: ts.Type, typescript: typeof ts) {
+function isFalseBooleanLiteral(
+    checker: SolidDocgenTypeChecker,
+    type: SolidDocgenType,
+    typescript: SolidDocgenTypeScript
+) {
     return isBooleanLiteralType(typescript, type) && checker.typeToString(type) === 'false';
 }
 
-function isTrueBooleanLiteral(checker: ts.TypeChecker, type: ts.Type, typescript: typeof ts) {
+function isTrueBooleanLiteral(
+    checker: SolidDocgenTypeChecker,
+    type: SolidDocgenType,
+    typescript: SolidDocgenTypeScript
+) {
     return isBooleanLiteralType(typescript, type) && checker.typeToString(type) === 'true';
 }
 
-function isBooleanishType(typescript: typeof ts, type: ts.Type) {
+function isBooleanishType(typescript: SolidDocgenTypeScript, type: SolidDocgenType) {
     return isBooleanLiteralType(typescript, type)
         || !!(type.getFlags() & typescript.TypeFlags.Boolean)
         || isEmptyStringLiteral(type);
@@ -152,7 +182,7 @@ function isSolidJsxAttributeHelperName(name: string | undefined) {
     return name != null && SOLID_JSX_ATTRIBUTE_HELPER_NAMES.has(name);
 }
 
-function isSolidJsxAttributeUnion(checker: ts.TypeChecker, type: ts.UnionType) {
+function isSolidJsxAttributeUnion(checker: SolidDocgenTypeChecker, type: SolidDocgenUnionType) {
     if (SOLID_JSX_ATTRIBUTE_HELPER_NAMES.has(type.aliasSymbol?.getName() ?? '')) {
         return true;
     }
@@ -164,7 +194,7 @@ function isSolidJsxAttributeUnion(checker: ts.TypeChecker, type: ts.UnionType) {
     return type.types.some(member => isSolidJsxAttributeHelperName(member.aliasSymbol?.getName()));
 }
 
-function isSolidJsxRemoveAttributeAlias(type: ts.Type) {
+function isSolidJsxRemoveAttributeAlias(type: SolidDocgenType) {
     const name = type.aliasSymbol?.getName();
 
     return name === 'RemoveAttribute' || name === 'RemoveProperty';
@@ -172,9 +202,9 @@ function isSolidJsxRemoveAttributeAlias(type: ts.Type) {
 
 // Solid JSX uses `RemoveAttribute` (`undefined | false`) to omit an attr, not as a value.
 function stripSolidJsxAttributeSentinels(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    members: readonly ts.Type[]
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    members: readonly SolidDocgenType[]
 ) {
     let remaining = members.filter(member =>
         !isNullishType(typescript, member) && !isSolidJsxRemoveAttributeAlias(member)
@@ -202,7 +232,7 @@ function stripSolidJsxAttributeSentinels(
     return remaining;
 }
 
-function isStringAndNumberUnion(typescript: typeof ts, members: readonly ts.Type[]) {
+function isStringAndNumberUnion(typescript: SolidDocgenTypeScript, members: readonly SolidDocgenType[]) {
     if (members.length !== 2) {
         return false;
     }
@@ -213,7 +243,7 @@ function isStringAndNumberUnion(typescript: typeof ts, members: readonly ts.Type
         && flags.some(flag => flag & typescript.TypeFlags.Number);
 }
 
-function unwrapUtilityTypeAlias(type: ts.Type): ts.Type | undefined {
+function unwrapUtilityTypeAlias(type: SolidDocgenType): SolidDocgenType | undefined {
     const aliasName = type.aliasSymbol?.getName();
 
     if (
@@ -226,8 +256,8 @@ function unwrapUtilityTypeAlias(type: ts.Type): ts.Type | undefined {
     return undefined;
 }
 
-function isAutocompleteStringUnion(typescript: typeof ts, type: ts.UnionType) {
-    const members = type.types.filter(member => !isNullishType(typescript, member));
+function isAutocompleteStringUnion(typescript: SolidDocgenTypeScript, rawMembers: readonly SolidDocgenType[]) {
+    const members = rawMembers.filter(member => !isNullishType(typescript, member));
     const stringLiterals = members.filter(member => member.isStringLiteral());
 
     if (stringLiterals.length === 0) {
@@ -239,7 +269,7 @@ function isAutocompleteStringUnion(typescript: typeof ts, type: ts.UnionType) {
             return true;
         }
 
-        if (!member.isIntersection?.()) {
+        if (!member.isIntersection()) {
             return false;
         }
 
@@ -261,7 +291,7 @@ function isAutocompleteStringUnion(typescript: typeof ts, type: ts.UnionType) {
             return true;
         }
 
-        if (!member.isIntersection?.()) {
+        if (!member.isIntersection()) {
             return false;
         }
 
@@ -276,8 +306,8 @@ function isAutocompleteStringUnion(typescript: typeof ts, type: ts.UnionType) {
 }
 
 function serializeObjectFromApparentProperties(
-    checker: ts.TypeChecker,
-    type: ts.Type
+    checker: SolidDocgenTypeChecker,
+    type: SolidDocgenType
 ): SerializedProp['type'] {
     const entries = type.getApparentProperties()
         .map(prop => `${ prop.getName() }: ${ checker.typeToString(checker.getTypeOfSymbol(prop)) }`)
@@ -291,9 +321,9 @@ function serializeObjectFromApparentProperties(
 const EXPANDABLE_UTILITY_ALIASES = new Set(['Pick', 'Omit', 'Required']);
 
 function shouldSerializeFromApparentProperties(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    type: ts.Type
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    type: SolidDocgenType
 ) {
     const properties = type.getApparentProperties();
 
@@ -311,7 +341,7 @@ function shouldSerializeFromApparentProperties(
         return true;
     }
 
-    if (!(type.flags & typescript.TypeFlags.Object) || type.isUnion?.()) {
+    if (!(type.flags & typescript.TypeFlags.Object) || type.isUnion()) {
         return false;
     }
 
@@ -324,7 +354,7 @@ function shouldSerializeFromApparentProperties(
     return printed === type.aliasSymbol.getName();
 }
 
-function isObjectTypeLiteral(typescript: typeof ts, type: ts.Type) {
+function isObjectTypeLiteral(typescript: SolidDocgenTypeScript, type: SolidDocgenType) {
     if (!(type.flags & typescript.TypeFlags.Object)) {
         return false;
     }
@@ -336,8 +366,8 @@ function isObjectTypeLiteral(typescript: typeof ts, type: ts.Type) {
     return type.getProperties().length > 0;
 }
 
-function isMergeableObjectIntersection(typescript: typeof ts, type: ts.Type) {
-    if (!type.isIntersection?.()) {
+function isMergeableObjectIntersection(typescript: SolidDocgenTypeScript, type: SolidDocgenType) {
+    if (!type.isIntersection()) {
         return false;
     }
 
@@ -350,20 +380,7 @@ function isMergeableObjectIntersection(typescript: typeof ts, type: ts.Type) {
     return members.every(member => isObjectTypeLiteral(typescript, member));
 }
 
-function serializeEnumFromLiteralTypes(
-    checker: ts.TypeChecker,
-    literals: ts.Type[]
-): SerializedProp['type'] {
-    return {
-        name: 'enum',
-        raw: literals.map(literal => checker.typeToString(literal)).join(' | '),
-        value: literals.map(literal => ({
-            value: literalTypeToDocgenValue(literal),
-        })),
-    };
-}
-
-function getStringLiteralIndexKey(typescript: typeof ts, indexType: ts.TypeNode) {
+function getStringLiteralIndexKey(typescript: SolidDocgenTypeScript, indexType: SolidDocgenTypeNode) {
     if (typescript.isLiteralTypeNode(indexType) && typescript.isStringLiteral(indexType.literal)) {
         return indexType.literal.text;
     }
@@ -371,7 +388,7 @@ function getStringLiteralIndexKey(typescript: typeof ts, indexType: ts.TypeNode)
     return undefined;
 }
 
-function isSimpleResolvedType(typescript: typeof ts, type: ts.Type) {
+function isSimpleResolvedType(typescript: SolidDocgenTypeScript, type: SolidDocgenType) {
     if (type.isStringLiteral() || type.isNumberLiteral() || isBooleanLiteralType(typescript, type)) {
         return true;
     }
@@ -408,10 +425,10 @@ function isSimpleResolvedType(typescript: typeof ts, type: ts.Type) {
 }
 
 function resolveIndexedAccessPropertyType(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    node: ts.IndexedAccessTypeNode,
-    contextNode: ts.Node
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    node: SolidDocgenIndexedAccessTypeNode,
+    contextNode: SolidDocgenNode
 ) {
     const indexKey = getStringLiteralIndexKey(typescript, node.indexType);
 
@@ -419,31 +436,30 @@ function resolveIndexedAccessPropertyType(
         return undefined;
     }
 
-    const objectType = checker.getTypeFromTypeNode(node.objectType);
-    const propertyType = asExtendedChecker(checker).getTypeOfPropertyOfType(objectType, indexKey);
-
-    if (propertyType && isSimpleResolvedType(typescript, propertyType)) {
-        return propertyType;
-    }
-
-    const property = objectType.getProperty(indexKey) ?? checker.getPropertyOfType(objectType, indexKey);
+    const objectType = checker.getTypeAtLocation(node.objectType);
+    const property = checker.getPropertyOfType(objectType, indexKey);
 
     if (!property) {
         return undefined;
     }
 
-    const declaration = property.valueDeclaration ?? property.declarations?.[0];
+    const declaration = property.valueDeclaration ?? property.getDeclarations()?.[0];
     const context = declaration ?? contextNode;
 
     return checker.getTypeOfSymbolAtLocation(property, context);
 }
 
+export interface ResolvedPropDeclarationType {
+    type: SolidDocgenType;
+    serializedType?: SerializedProp['type'];
+}
+
 export function resolvePropDeclarationType(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    prop: ts.Symbol,
-    contextNode: ts.Node
-) {
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    prop: SolidDocgenSymbol,
+    contextNode: SolidDocgenNode
+): ResolvedPropDeclarationType {
     const propType = checker.getTypeOfSymbolAtLocation(prop, contextNode);
     const declaration = prop.valueDeclaration;
 
@@ -451,22 +467,22 @@ export function resolvePropDeclarationType(
         const keyofTuple = resolveKeyofTypeofConstArray(typescript, checker, declaration);
 
         if (keyofTuple) {
-            return keyofTuple;
+            return { type: propType, serializedType: keyofTuple };
         }
     }
 
     if (!declaration || !typescript.isPropertySignature(declaration) || !declaration.type) {
-        return propType;
+        return { type: propType };
     }
 
     if (!typescript.isIndexedAccessTypeNode(declaration.type)) {
-        return propType;
+        return { type: propType };
     }
 
-    const nodeType = checker.getTypeFromTypeNode(declaration.type);
+    const nodeType = checker.getTypeAtLocation(declaration.type);
 
     if (isSimpleResolvedType(typescript, nodeType)) {
-        return nodeType;
+        return { type: nodeType };
     }
 
     const resolved = resolveIndexedAccessPropertyType(
@@ -477,23 +493,165 @@ export function resolvePropDeclarationType(
     );
 
     if (!resolved || !isSimpleResolvedType(typescript, resolved)) {
-        return propType;
+        return { type: propType };
     }
 
     const currentName = checker.typeToString(propType);
     const resolvedName = checker.typeToString(resolved);
 
     if (currentName !== resolvedName) {
-        return resolved;
+        return { type: resolved };
     }
 
-    return propType;
+    return { type: propType };
+}
+
+function serializeResolvedUnionMembers(
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    rawMembers: readonly SolidDocgenType[],
+    raw: string,
+    isJsxAttributeUnion: boolean,
+    isRequired: boolean,
+    propName: string | undefined,
+    depth: number
+): SerializedProp['type'] | undefined {
+    if (isAutocompleteStringUnion(typescript, rawMembers)) {
+        return { name: 'string', raw };
+    }
+
+    const members = isJsxAttributeUnion
+        ? stripSolidJsxAttributeSentinels(typescript, checker, rawMembers)
+        : rawMembers.filter(member => !isNullishType(typescript, member));
+
+    if (members.length === 0) {
+        return { name: 'boolean', raw };
+    }
+
+    if (members.every(member => isBooleanishType(typescript, member))) {
+        return { name: 'boolean', raw };
+    }
+
+    if (members.length === 1) {
+        const soleType = members[0];
+
+        if (soleType) {
+            return serializeType(typescript, checker, soleType, isRequired, propName, depth + 1);
+        }
+    }
+
+    const literalMembers = members.filter(isLiteralType);
+
+    if (literalMembers.length > 0 && literalMembers.length === members.length) {
+        return serializeEnumFromLiteralTypes(checker, literalMembers);
+    }
+
+    if (isStringAndNumberUnion(typescript, members)) {
+        return { name: 'string', raw };
+    }
+
+    if (members.length >= 2) {
+        const discriminated = trySerializeDiscriminatedUnionEnumFromMembers(
+            typescript,
+            checker,
+            members,
+            propName
+        );
+
+        if (discriminated) {
+            return discriminated;
+        }
+    }
+
+    return undefined;
+}
+
+export function serializeUnionMemberTypes(
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    branchTypes: readonly SolidDocgenType[],
+    isRequired: boolean,
+    propName?: string,
+    depth = 0
+): SerializedProp['type'] {
+    const uniqueBranches: SolidDocgenType[] = [];
+    const seenBranches = new Set<string>();
+
+    for (const branchType of branchTypes) {
+        const key = checker.typeToString(branchType);
+
+        if (!seenBranches.has(key)) {
+            seenBranches.add(key);
+            uniqueBranches.push(branchType);
+        }
+    }
+
+    if (uniqueBranches.length === 1 && uniqueBranches[0]) {
+        return serializeType(typescript, checker, uniqueBranches[0], isRequired, propName, depth);
+    }
+
+    const isJsxAttributeUnion = uniqueBranches.some(
+        branch => isSolidJsxAttributeHelperName(branch.aliasSymbol?.getName())
+            || (branch.isUnion() && isSolidJsxAttributeUnion(checker, branch))
+    );
+
+    const flatMembers: SolidDocgenType[] = [];
+    const seenMembers = new Set<string>();
+
+    const collect = (member: SolidDocgenType) => {
+        if (
+            member.isUnion()
+            && !(member.getFlags() & typescript.TypeFlags.Boolean)
+            && !isSolidJsxRemoveAttributeAlias(member)
+        ) {
+            for (const nested of member.types) {
+                collect(nested);
+            }
+
+            return;
+        }
+
+        const key = checker.typeToString(member);
+
+        if (!seenMembers.has(key)) {
+            seenMembers.add(key);
+            flatMembers.push(member);
+        }
+    };
+
+    for (const branch of uniqueBranches) {
+        collect(branch);
+    }
+
+    const raw = flatMembers.map(member => checker.typeToString(member)).join(' | ');
+    const specialized = serializeResolvedUnionMembers(
+        typescript,
+        checker,
+        flatMembers,
+        raw,
+        isJsxAttributeUnion,
+        isRequired,
+        propName,
+        depth
+    );
+
+    if (specialized) {
+        return specialized;
+    }
+
+    const parsedUnion = tryParseStringUnion(raw);
+
+    if (parsedUnion) {
+        return parsedUnion;
+    }
+
+    return { name: raw, raw };
 }
 
 export function serializeType(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    type: ts.Type,
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    type: SolidDocgenType,
     isRequired: boolean,
     propName?: string,
     depth = 0
@@ -508,7 +666,7 @@ export function serializeType(
         return serializeType(typescript, checker, readonlyInner, isRequired, propName, depth + 1);
     }
 
-    if (type.isIntersection?.() && isMergeableObjectIntersection(typescript, type)) {
+    if (type.isIntersection() && isMergeableObjectIntersection(typescript, type)) {
         return serializeObjectFromApparentProperties(checker, type);
     }
 
@@ -517,52 +675,19 @@ export function serializeType(
     }
 
     if (type.isUnion()) {
-        if (isAutocompleteStringUnion(typescript, type)) {
-            return { name: 'string', raw: checker.typeToString(type) };
-        }
+        const serializedUnion = serializeResolvedUnionMembers(
+            typescript,
+            checker,
+            type.types,
+            checker.typeToString(type),
+            isSolidJsxAttributeUnion(checker, type),
+            isRequired,
+            propName,
+            depth
+        );
 
-        const members = isSolidJsxAttributeUnion(checker, type)
-            ? stripSolidJsxAttributeSentinels(typescript, checker, type.types)
-            : type.types.filter(member => !isNullishType(typescript, member));
-        const raw = checker.typeToString(type);
-
-        if (members.length === 0) {
-            return { name: 'boolean', raw };
-        }
-
-        if (members.every(member => isBooleanishType(typescript, member))) {
-            return { name: 'boolean', raw };
-        }
-
-        if (members.length === 1) {
-            const soleType = members[0];
-
-            if (soleType) {
-                return serializeType(typescript, checker, soleType, isRequired, propName, depth + 1);
-            }
-        }
-
-        const literalMembers = members.filter(isLiteralType);
-
-        if (literalMembers.length > 0 && literalMembers.length === members.length) {
-            return serializeEnumFromLiteralTypes(checker, literalMembers);
-        }
-
-        if (isStringAndNumberUnion(typescript, members)) {
-            return { name: 'string', raw };
-        }
-
-        if (members.length >= 2) {
-            const discriminated = trySerializeDiscriminatedUnionEnumFromMembers(
-                typescript,
-                checker,
-                members,
-                propName
-            );
-
-            if (discriminated) {
-                return discriminated;
-            }
+        if (serializedUnion) {
+            return serializedUnion;
         }
     }
 
@@ -580,7 +705,7 @@ export function serializeType(
         }
     }
 
-    if (checker.isArrayType(type)) {
+    if (ARRAY_SYMBOL_NAMES.has(type.getSymbol()?.getName() ?? '')) {
         return { name: 'array', raw: checker.typeToString(type) };
     }
 
@@ -610,7 +735,7 @@ export function serializeType(
         return { name: 'boolean', raw: checker.typeToString(type) };
     }
 
-    const constraint = type.getConstraint?.();
+    const constraint = type.getConstraint();
 
     if (constraint && constraint !== type) {
         return serializeType(typescript, checker, constraint, isRequired, propName, depth + 1);

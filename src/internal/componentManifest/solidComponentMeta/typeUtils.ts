@@ -1,50 +1,53 @@
-import type ts from '@typescript/typescript6';
+import type { SerializedProp } from '../types';
+import type {
+    SolidDocgenSymbol,
+    SolidDocgenType,
+    SolidDocgenTypeChecker,
+    SolidDocgenTypeScript,
+} from './tsContract';
 
 export const MAX_UNWRAP_DEPTH = 5;
 export const MAX_SERIALIZATION_DEPTH = 5;
 export const SOLID_COMPONENT_TYPE_ALIASES = /^(?:Component|VoidComponent|ParentComponent|FlowComponent)$/;
 
-export type ExtendedTypeChecker = ts.TypeChecker & {
-    getUnionType: (types: readonly ts.Type[]) => ts.Type;
-    getTypeOfPropertyOfType: (type: ts.Type, propertyName: string) => ts.Type | undefined;
-    getNumberLiteralType: (value: number) => ts.Type;
-};
-
-export function asExtendedChecker(checker: ts.TypeChecker) {
-    return checker as ExtendedTypeChecker;
-}
-
-export function resolveAliasedSymbol(typescript: typeof ts, checker: ts.TypeChecker, symbol: ts.Symbol) {
+export function resolveAliasedSymbol(
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    symbol: SolidDocgenSymbol
+) {
     return symbol.flags & typescript.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
 }
 
-export function isNullishType(typescript: typeof ts, type: ts.Type) {
+export function isNullishType(typescript: SolidDocgenTypeScript, type: SolidDocgenType) {
     const flags = type.getFlags();
 
     return !!(flags & typescript.TypeFlags.Undefined) || !!(flags & typescript.TypeFlags.Null);
 }
 
-export function isLiteralType(type: ts.Type) {
+export function isLiteralType(type: SolidDocgenType) {
     return type.isStringLiteral() || type.isNumberLiteral();
 }
 
-export function isBooleanLiteralType(typescript: typeof ts, type: ts.Type) {
+export function isBooleanLiteralType(typescript: SolidDocgenTypeScript, type: SolidDocgenType) {
     return !!(type.getFlags() & typescript.TypeFlags.BooleanLiteral);
 }
 
-export function isObjectLikeType(typescript: typeof ts, type: ts.Type) {
+export function isObjectLikeType(typescript: SolidDocgenTypeScript, type: SolidDocgenType) {
     return !!(type.flags & typescript.TypeFlags.Object)
         && !isLiteralType(type)
         && !isBooleanLiteralType(typescript, type);
 }
 
-export function filterDiscriminatedUnionMembers(typescript: typeof ts, types: readonly ts.Type[]) {
+export function filterDiscriminatedUnionMembers(
+    typescript: SolidDocgenTypeScript,
+    types: readonly SolidDocgenType[]
+) {
     return types.filter(
         member => !isNullishType(typescript, member) && isObjectLikeType(typescript, member)
     );
 }
 
-export function getLiteralTypesFromPropType(typescript: typeof ts, type: ts.Type) {
+export function getLiteralTypesFromPropType(typescript: SolidDocgenTypeScript, type: SolidDocgenType) {
     if (isLiteralType(type)) {
         return [type];
     }
@@ -58,7 +61,7 @@ export function getLiteralTypesFromPropType(typescript: typeof ts, type: ts.Type
     return [];
 }
 
-export function literalTypeToDocgenValue(type: ts.Type) {
+export function literalTypeToDocgenValue(type: SolidDocgenType) {
     if (type.isStringLiteral()) {
         return JSON.stringify(type.value);
     }
@@ -68,4 +71,17 @@ export function literalTypeToDocgenValue(type: ts.Type) {
     }
 
     return JSON.stringify(type);
+}
+
+export function serializeEnumFromLiteralTypes(
+    checker: SolidDocgenTypeChecker,
+    literals: readonly SolidDocgenType[]
+): SerializedProp['type'] {
+    return {
+        name: 'enum',
+        raw: literals.map(literal => checker.typeToString(literal)).join(' | '),
+        value: literals.map(literal => ({
+            value: literalTypeToDocgenValue(literal),
+        })),
+    };
 }

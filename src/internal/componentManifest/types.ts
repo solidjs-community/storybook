@@ -1,3 +1,5 @@
+import type { SolidDocgenSymbol, SolidDocgenType } from './solidComponentMeta/tsContract';
+
 export interface SerializedPropIf {
     arg: string;
     eq: string | number | boolean;
@@ -42,6 +44,6 @@ export interface ComponentRef {
 
 export interface ResolvedComponent {
     componentRef: ComponentRef;
-    propsType: import('@typescript/typescript6').Type;
-    symbol: import('@typescript/typescript6').Symbol;
+    propsType: SolidDocgenType;
+    symbol: SolidDocgenSymbol;
 }

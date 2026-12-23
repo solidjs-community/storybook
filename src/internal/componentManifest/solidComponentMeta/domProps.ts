@@ -1,4 +1,9 @@
-import type ts from '@typescript/typescript6';
+import type {
+    SolidDocgenSourceFile,
+    SolidDocgenSymbol,
+    SolidDocgenType,
+    SolidDocgenTypeScript,
+} from './tsContract';
 
 const ALWAYS_INHERITED_DOM_PROPS = new Set([
     'class',
@@ -58,8 +63,8 @@ function shouldIncludeInheritedDomProp(
     return referencedArgNames !== undefined && namesMatchCaseInsensitive(referencedArgNames, name);
 }
 
-function isPropDeclaredInSource(prop: ts.Symbol, sourceFile: ts.SourceFile) {
-    return prop.declarations?.some(declaration => declaration.getSourceFile() === sourceFile) ?? false;
+function isPropDeclaredInSource(prop: SolidDocgenSymbol, sourceFile: SolidDocgenSourceFile) {
+    return prop.getDeclarations()?.some(declaration => declaration.getSourceFile() === sourceFile) ?? false;
 }
 
 const DOM_ATTRIBUTES_TYPE_NAMES = new Set([
@@ -70,14 +75,10 @@ const DOM_ATTRIBUTES_TYPE_NAMES = new Set([
     'SvgSVGAttributes',
 ]);
 
-function isIntersectionType(typescript: typeof ts, type: ts.Type): type is ts.IntersectionType {
-    return (type.flags & typescript.TypeFlags.Intersection) !== 0;
-}
-
 function typeHasDomInterfaceHeritage(
-    typescript: typeof ts,
-    type: ts.Type,
-    seen: Set<ts.Type>
+    typescript: SolidDocgenTypeScript,
+    type: SolidDocgenType,
+    seen: Set<SolidDocgenType>
 ): boolean {
     if (seen.has(type)) {
         return false;
@@ -89,7 +90,7 @@ function typeHasDomInterfaceHeritage(
         return false;
     }
 
-    if (isIntersectionType(typescript, type)) {
+    if (type.isIntersection()) {
         return type.types.some(part => typeHasDomInterfaceHeritage(typescript, part, seen));
     }
 
@@ -100,7 +101,7 @@ function typeHasDomInterfaceHeritage(
         return true;
     }
 
-    const declaration = symbol?.declarations?.find(typescript.isInterfaceDeclaration);
+    const declaration = symbol?.getDeclarations()?.find(decl => typescript.isInterfaceDeclaration(decl));
 
     if (!declaration) {
         return false;
@@ -111,13 +112,16 @@ function typeHasDomInterfaceHeritage(
     ) ?? false;
 }
 
-export function propsTypeHasInterfaceHeritage(typescript: typeof ts, propsType: ts.Type) {
+export function propsTypeHasInterfaceHeritage(
+    typescript: SolidDocgenTypeScript,
+    propsType: SolidDocgenType
+) {
     return typeHasDomInterfaceHeritage(typescript, propsType, new Set());
 }
 
 export function shouldIncludeComponentProp(
-    prop: ts.Symbol,
-    sourceFile: ts.SourceFile,
+    prop: SolidDocgenSymbol,
+    sourceFile: SolidDocgenSourceFile,
     hasInterfaceHeritage: boolean,
     bulkExcluded: Set<string>,
     referencedArgNames?: ReadonlySet<string>
@@ -133,7 +137,7 @@ export function shouldIncludeComponentProp(
     }
 
     if (hasInterfaceHeritage) {
-        const declaration = prop.declarations?.[0];
+        const declaration = prop.getDeclarations()?.[0];
 
         if (declaration && isDomLibrarySource(declaration.getSourceFile().fileName)) {
             return shouldIncludeInheritedDomProp(propName, referencedArgNames);
@@ -145,7 +149,7 @@ export function shouldIncludeComponentProp(
     return !bulkExcluded.has(propName);
 }
 
-export function getBulkSourceExclusions(properties: ts.Symbol[]): Set<string> {
+export function getBulkSourceExclusions(properties: readonly SolidDocgenSymbol[]): Set<string> {
     const excluded = new Set<string>();
     const sourceCounts = new Map<string, number>();
 

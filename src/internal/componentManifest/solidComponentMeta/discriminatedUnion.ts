@@ -1,13 +1,17 @@
 import {
-    asExtendedChecker,
     filterDiscriminatedUnionMembers,
     getLiteralTypesFromPropType,
-    literalTypeToDocgenValue,
     MAX_SERIALIZATION_DEPTH,
+    serializeEnumFromLiteralTypes,
 } from './typeUtils';
 
-import type ts from '@typescript/typescript6';
 import type { SerializedProp, SerializedPropIf } from '../types';
+import type {
+    SolidDocgenSymbol,
+    SolidDocgenType,
+    SolidDocgenTypeChecker,
+    SolidDocgenTypeScript,
+} from './tsContract';
 
 function pickDiscriminantKey(discriminants: string[], propName?: string) {
     if (discriminants.length === 1) {
@@ -21,23 +25,10 @@ function pickDiscriminantKey(discriminants: string[], propName?: string) {
     return undefined;
 }
 
-function serializeEnumFromLiteralTypes(
-    checker: ts.TypeChecker,
-    literals: ts.Type[]
-): SerializedProp['type'] {
-    return {
-        name: 'enum',
-        raw: literals.map(literal => checker.typeToString(literal)).join(' | '),
-        value: literals.map(literal => ({
-            value: literalTypeToDocgenValue(literal),
-        })),
-    };
-}
-
 export function getDiscriminantKeys(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    members: ts.Type[]
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    members: SolidDocgenType[]
 ) {
     const firstMember = members[0];
 
@@ -48,7 +39,7 @@ export function getDiscriminantKeys(
     return firstMember.getProperties()
         .map(prop => prop.getName())
         .filter(key => members.every((member) => {
-            const prop = member.getProperty(key);
+            const prop = checker.getPropertyOfType(member, key);
 
             if (!prop) {
                 return false;
@@ -61,11 +52,11 @@ export function getDiscriminantKeys(
 }
 
 function resolveUnionObjectMembers(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    type: ts.Type,
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    type: SolidDocgenType,
     depth: number
-): ts.Type[] | undefined {
+): SolidDocgenType[] | undefined {
     if (depth > MAX_SERIALIZATION_DEPTH) {
         return undefined;
     }
@@ -87,7 +78,7 @@ function resolveUnionObjectMembers(
             return resolveUnionObjectMembers(
                 typescript,
                 checker,
-                checker.getTypeFromTypeNode(aliasDeclaration.type),
+                checker.getTypeAtLocation(aliasDeclaration.type),
                 depth + 1
             );
         }
@@ -97,9 +88,9 @@ function resolveUnionObjectMembers(
 }
 
 function serializeDiscriminatedUnionEnum(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    members: ts.Type[],
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    members: SolidDocgenType[],
     discriminantKey: string
 ): SerializedProp['type'] | undefined {
     const isSingleFieldTaggedUnion = members.every((member) => {
@@ -112,11 +103,11 @@ function serializeDiscriminatedUnionEnum(
         return undefined;
     }
 
-    const literals: ts.Type[] = [];
+    const literals: SolidDocgenType[] = [];
     const seen = new Set<string>();
 
     for (const member of members) {
-        const prop = member.getProperty(discriminantKey);
+        const prop = checker.getPropertyOfType(member, discriminantKey);
 
         if (!prop) {
             return undefined;
@@ -155,9 +146,9 @@ function serializeDiscriminatedUnionEnum(
 }
 
 export function trySerializeDiscriminatedUnionEnumFromMembers(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    members: ts.Type[],
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    members: SolidDocgenType[],
     propName?: string
 ): SerializedProp['type'] | undefined {
     const discriminantKey = pickDiscriminantKey(
@@ -173,9 +164,9 @@ export function trySerializeDiscriminatedUnionEnumFromMembers(
 }
 
 export function trySerializeDiscriminatedUnion(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    type: ts.Type,
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    type: SolidDocgenType,
     propName: string | undefined,
     depth: number
 ): SerializedProp['type'] | undefined {
@@ -188,7 +179,7 @@ export function trySerializeDiscriminatedUnion(
     return trySerializeDiscriminatedUnionEnumFromMembers(typescript, checker, members, propName);
 }
 
-function literalTypeToConditionalEq(checker: ts.TypeChecker, type: ts.Type) {
+function literalTypeToConditionalEq(checker: SolidDocgenTypeChecker, type: SolidDocgenType) {
     if (type.isStringLiteral()) {
         return type.value;
     }
@@ -209,9 +200,9 @@ function literalTypeToConditionalEq(checker: ts.TypeChecker, type: ts.Type) {
 }
 
 export function collectDiscriminatedUnionIfConditions(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    propsType: ts.Type
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    propsType: SolidDocgenType
 ): Map<string, SerializedPropIf> {
     if (!propsType.isUnion()) {
         return new Map();
@@ -250,7 +241,7 @@ export function collectDiscriminatedUnionIfConditions(
             continue;
         }
 
-        const branchesWithProp = members.filter(member => member.getProperty(propName));
+        const branchesWithProp = members.filter(member => checker.getPropertyOfType(member, propName));
 
         if (branchesWithProp.length !== 1) {
             continue;
@@ -258,7 +249,7 @@ export function collectDiscriminatedUnionIfConditions(
 
         const branch = branchesWithProp[0]!;
 
-        const discriminantProp = branch.getProperty(discriminantKey);
+        const discriminantProp = checker.getPropertyOfType(branch, discriminantKey);
 
         if (!discriminantProp) {
             continue;
@@ -286,9 +277,9 @@ export function collectDiscriminatedUnionIfConditions(
 }
 
 export function collectComponentProperties(
-    typescript: typeof ts,
-    propsType: ts.Type
-): ts.Symbol[] {
+    typescript: SolidDocgenTypeScript,
+    propsType: SolidDocgenType
+): readonly SolidDocgenSymbol[] {
     if (!propsType.isUnion()) {
         return propsType.getApparentProperties();
     }
@@ -299,7 +290,7 @@ export function collectComponentProperties(
         return propsType.getApparentProperties();
     }
 
-    const propsByName = new Map<string, ts.Symbol>();
+    const propsByName = new Map<string, SolidDocgenSymbol>();
 
     for (const member of members) {
         for (const prop of member.getProperties()) {
@@ -313,11 +304,11 @@ export function collectComponentProperties(
 }
 
 export function resolveUnionPropType(
-    typescript: typeof ts,
-    checker: ts.TypeChecker,
-    propsType: ts.Type,
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    propsType: SolidDocgenType,
     propName: string
-): ts.Type | undefined {
+): readonly SolidDocgenType[] | undefined {
     if (!propsType.isUnion()) {
         return undefined;
     }
@@ -329,7 +320,7 @@ export function resolveUnionPropType(
     }
 
     const propTypes = members.flatMap((member) => {
-        const prop = member.getProperty(propName);
+        const prop = checker.getPropertyOfType(member, propName);
 
         return prop ? [checker.getTypeOfSymbol(prop)] : [];
     });
@@ -338,16 +329,13 @@ export function resolveUnionPropType(
         return undefined;
     }
 
-    if (propTypes.length === 1) {
-        return propTypes[0];
-    }
-
-    return asExtendedChecker(checker).getUnionType(propTypes);
+    return propTypes;
 }
 
 export function isPropOptionalInUnion(
-    typescript: typeof ts,
-    propsType: ts.Type,
+    typescript: SolidDocgenTypeScript,
+    checker: SolidDocgenTypeChecker,
+    propsType: SolidDocgenType,
     propName: string
 ): boolean | undefined {
     if (!propsType.isUnion()) {
@@ -361,7 +349,7 @@ export function isPropOptionalInUnion(
     }
 
     return members.some((member) => {
-        const branchProp = member.getProperty(propName);
+        const branchProp = checker.getPropertyOfType(member, propName);
 
         if (!branchProp) {
             return true;
